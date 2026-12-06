@@ -26,7 +26,7 @@ reproducible analytical results.
 
 ## 🚀 Project highlights
 
-- Custom Selenium scraper covering 25 job categories, with browser restarts
+- Custom Selenium scraper covering 22 IT job categories, with browser restarts
   after lost sessions.
 - Scheduled weekly collection on Windows with checkpoints, logs, run summaries
   and atomic CSV writes.
