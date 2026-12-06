@@ -1,7 +1,8 @@
 # Data processing and visualization
 numpy==1.26.4
 pandas==2.2.2
-plotly==5.24.1
+plotly==6.9.0
+kaleido>=1,<2  # static PNG charts in notebooks (shown on GitHub)
 
 # Machine learning
 scikit-learn==1.7.2
