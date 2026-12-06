@@ -4,15 +4,21 @@
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white" alt="Python 3.10+">
   <img src="https://img.shields.io/badge/Selenium-Data%20Collection-43B02A?logo=selenium&logoColor=white" alt="Selenium">
   <img src="https://img.shields.io/badge/pandas-Data%20Analysis-150458?logo=pandas&logoColor=white" alt="pandas">
-  <img src="https://img.shields.io/badge/Plotly-Visualization-3F4F75?logo=plotly&logoColor=white" alt="Plotly">
+  <img src="https://img.shields.io/badge/PostgreSQL-Storage-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL">
+  <img src="https://img.shields.io/badge/Power%20BI-Dashboard-F2C811?logo=powerbi&logoColor=black" alt="Power BI">
   <img src="https://img.shields.io/badge/scikit--learn-Machine%20Learning-F7931E?logo=scikitlearn&logoColor=white" alt="scikit-learn">
   <img src="https://img.shields.io/badge/XGBoost-Salary%20Prediction-EB5B2D" alt="XGBoost">
-  <img src="https://img.shields.io/badge/tests-114%20passed-2EA44F?logo=pytest&logoColor=white" alt="114 tests passed">
+  <img src="https://img.shields.io/badge/tests-177%20passed-2EA44F?logo=pytest&logoColor=white" alt="177 tests passed">
 </p>
 
-End-to-end analysis of the Polish IT job market based on **3,360 job offers**
-collected from No Fluff Jobs. The project covers data collection, validation,
-cleaning, exploratory analysis and machine-learning-based salary prediction.
+End-to-end analysis of the Polish IT job market based on offers collected from
+No Fluff Jobs. The project covers data collection, validation, cleaning,
+storage in PostgreSQL, exploratory analysis, a Power BI report and
+machine-learning-based salary prediction.
+
+Data collection started with a **3,360-offer snapshot in August 2026** and has
+continued weekly since then; the cleaned PostgreSQL table currently holds
+**over 7,000 IT offers**.
 
 Unlike projects built from a ready-made dataset, this repository includes the
 complete path from changing web pages and inconsistent source values to
@@ -20,20 +26,23 @@ reproducible analytical results.
 
 ## 🚀 Project highlights
 
-- Custom Selenium scraper covering 25 job categories.
-- Incremental collection with checkpoints, logging and error handling.
+- Custom Selenium scraper covering 25 job categories, with browser restarts
+  after lost sessions.
+- Scheduled weekly collection on Windows with checkpoints, logs, run summaries
+  and atomic CSV writes.
 - Detection of expired, blocked and otherwise invalid offer pages.
+- Pydantic validation of every scraped record before it is saved.
 - Salary normalization across PLN, EUR and USD and hourly, daily, monthly and
   yearly periods.
 - Data-quality flags that preserve questionable source records while excluding
   them from inappropriate comparisons.
+- PostgreSQL storage with upserts, normalized contract types and a view used by
+  the Power BI report.
 - Exploratory analysis of experience, salaries, companies, locations,
   workplace models, contracts and technologies.
-- Comparison of five regression algorithms using five-fold cross-validation.
-- Feature engineering from required technologies and TF-IDF job-title terms.
-- Tuned XGBoost model with error analysis and permutation importance.
-- **114 automated tests** covering parsers, storage, refresh logic and scraper
-  orchestration without requiring network access.
+- Salary model evaluated with grouped cross-validation and on **later
+  collections it has never seen**, compared with a median baseline.
+- **177 automated tests** that run without network access.
 
 ## 🔄 Analytical workflow
 
@@ -42,10 +51,11 @@ flowchart LR
     A[No Fluff Jobs] --> B[URL collection]
     B --> C[Selenium scraper]
     C --> D[Raw CSV]
-    D --> E[Data validation and preparation]
-    E --> F[Cleaned dataset]
-    F --> G[Exploratory data analysis]
-    F --> H[Salary prediction]
+    D --> E[Validation and preparation]
+    E --> F[(PostgreSQL)]
+    F --> G[Exploratory analysis]
+    F --> H[Power BI report]
+    F --> I[Salary prediction]
 ```
 
 The notebooks should be read in this order:
@@ -53,13 +63,20 @@ The notebooks should be read in this order:
 1. [`data_collection.ipynb`](notebooks/data_collection.ipynb) — collects URLs,
    scrapes offers and validates the raw dataset.
 2. [`data_preparation.ipynb`](notebooks/data_preparation.ipynb) — cleans and
-   standardizes the collected records.
-3. [`eda.ipynb`](notebooks/eda.ipynb) — examines the structure of the market and
-   answers the main analytical questions.
-4. [`Modeling.ipynb`](notebooks/Modeling.ipynb) — builds and evaluates monthly
+   standardizes the records and upserts them into PostgreSQL. The same steps
+   are available as plain functions in
+   [`src/nfj/transform.py`](src/nfj/transform.py).
+3. [`eda_august_2026.ipynb`](notebooks/eda_august_2026.ipynb) — analysis of the
+   original August 2026 snapshot; the key findings below come from it.
+4. [`eda.ipynb`](notebooks/eda.ipynb) — the same questions on the cumulative
+   PostgreSQL table, updated as new collections arrive.
+5. [`Modeling.ipynb`](notebooks/Modeling.ipynb) — builds and evaluates monthly
    salary regression models.
 
-## 📊 Key findings
+Charts are saved as static images in the notebooks, so they are visible
+directly on GitHub.
+
+## 📊 Key findings (August 2026 snapshot)
 
 - Senior and Mid positions jointly represent **90.6%** of offers, while Junior
   positions account for only **4.2%**.
@@ -79,19 +96,19 @@ The notebooks should be read in this order:
 - Architecture and ERP are among the highest-paying sufficiently represented
   categories, including after controlling the comparison for Senior roles.
 
-The dataset is a market snapshot collected between **24 and 26 August 2026**.
-Detailed definitions, denominators and caveats are available in the EDA
-notebook.
+The snapshot was collected between **24 and 26 August 2026**. Detailed
+definitions, denominators and caveats are available in
+[`eda_august_2026.ipynb`](notebooks/eda_august_2026.ipynb).
 
 ## 🤖 Machine learning
 
 ### Objective
 
 Predict the midpoint of an advertised monthly salary range in PLN using job
-attributes available in the offer. Only **2,339 offers** passing the salary
-quality filter are used for regression.
+attributes available in the offer. Only offers passing the salary quality
+filter are used for regression.
 
-The initial structured features include:
+The structured features include:
 
 - experience level and minimum required years,
 - job category,
@@ -104,29 +121,62 @@ The final feature set additionally contains binary indicators for 20 frequent
 technologies and TF-IDF features extracted from job titles. Salary source
 columns are excluded to prevent target leakage.
 
-### Model comparison
+### Evaluation design
+
+- **Development data:** 2,296 offers from August 2026. Models are compared with
+  grouped five-fold cross-validation, so near-identical offers never appear in
+  both the training and the validation fold.
+- **Later evaluation:** 2,436 offers retrieved between 24 October and
+  28 November 2026. Offers whose content already appeared in August (66) are
+  excluded. The model is trained only on August data and then scored on these
+  later offers, which imitates using it on the future market.
+
+### Model comparison (grouped CV on August data)
 
 | Model | CV MAE (PLN) | CV RMSE (PLN) | CV R² |
 |---|---:|---:|---:|
-| XGBoost | 4,032 | 5,404 | 0.44 |
-| Random Forest | 4,238 | 5,653 | 0.39 |
-| Linear Regression | 4,337 | 5,807 | 0.36 |
-| KNN Regression | 4,613 | 6,133 | 0.28 |
-| Decision Tree | 4,641 | 6,166 | 0.28 |
+| XGBoost | 3,965 | 5,310 | 0.47 |
+| Random Forest | 4,183 | 5,633 | 0.41 |
+| Linear Regression | 4,337 | 5,830 | 0.37 |
+| KNN Regression | 4,512 | 6,080 | 0.31 |
+| Decision Tree | 4,629 | 6,189 | 0.28 |
+| Median baseline | 5,590 | 7,333 | 0.00 |
 
-Adding skill and title features raised mean cross-validated R² to **0.47**.
-Randomized hyperparameter search selected the final XGBoost configuration.
+Adding technology indicators lowered the XGBoost CV MAE to **PLN 3,890**
+(R² 0.49), and adding job-title terms to **PLN 3,859** (R² 0.50).
+Randomized hyperparameter search selected the final configuration.
 
-### Final held-out test result
+### Result on later collections
 
-| MAE | RMSE | R² | MAE / median test salary |
-|---:|---:|---:|---:|
-| PLN 3,941 | PLN 5,548 | 0.47 | 16.0% |
+| Model | MAE (PLN) | RMSE (PLN) | R² | MAE / median salary |
+|---|---:|---:|---:|---:|
+| Tuned XGBoost + skills + title | 3,787 | 5,103 | 0.44 | 16.0% |
+| Median baseline (fixed in August) | 5,150 | 6,837 | 0.00 | 21.7% |
 
-The model captures a meaningful part of salary variation but systematically
-regresses toward the middle of the distribution: unusually low salaries tend
-to be overestimated and unusually high salaries tend to be underestimated.
-This limitation is investigated rather than hidden or removed.
+The model reduces the baseline error by about a quarter on offers collected
+months after training. It still regresses toward the middle of the
+distribution: unusually low salaries tend to be overestimated and unusually
+high salaries tend to be underestimated. This limitation is investigated in
+the notebook rather than hidden.
+
+### Model versions and monitoring
+
+1. Start PostgreSQL and complete the preparation notebook.
+2. For a new model version, set `RUN_TRAINING = True` in `Modeling.ipynb` and
+   choose a new `MODEL_VERSION`; existing versions are never overwritten.
+3. For later monitoring, set `RUN_TRAINING = False`, select a saved version and
+   set the evaluation date bounds. No model is fitted in this mode.
+
+Models, metadata and evaluation manifests are stored locally in
+`artifacts/modeling/` (ignored by Git). They contain the technology mapping,
+training IDs and content fingerprints, a training-data hash, library versions
+and the fitted preprocessing. Load only trusted joblib artifacts and keep the
+same library versions for evaluation.
+
+Retrieval dates are not publication dates, and edited repostings may remain in
+the later evaluation set. Repeated monitoring windows are not independent
+tests: after tuning based on their results, reserve newer collections for a
+fresh assessment.
 
 ## 🗂️ Repository structure
 
@@ -135,27 +185,35 @@ job_market_intelligence/
 ├── notebooks/
 │   ├── data_collection.ipynb
 │   ├── data_preparation.ipynb
+│   ├── eda_august_2026.ipynb
 │   ├── eda.ipynb
 │   └── Modeling.ipynb
 ├── src/nfj/
-│   ├── pipeline.py
+│   ├── models.py            # Pydantic schema of a scraped offer
+│   ├── transform.py         # cleaning steps used by data_preparation
+│   ├── pipeline.py          # scraping loop and browser session
 │   ├── job_scraper.py
 │   ├── refresh.py
 │   ├── storage.py
 │   ├── urls.py
-│   ├── company_parser.py
-│   ├── experience_parser.py
-│   ├── job_details_parser.py
-│   ├── location_parser.py
-│   ├── salary_parser.py
-│   ├── section_parser.py
-│   └── workplace_parser.py
+│   ├── driver.py
+│   ├── config.py
+│   ├── utils.py
+│   └── *_parser.py          # salary, experience, company, location, ...
+├── tools/
+│   ├── collect_weekly.py            # scheduled collection entry point
+│   ├── register_weekly_collection.ps1
+│   └── run_preparation.py           # runs the preparation notebook
+├── sql/
+│   └── create_jobs_table.sql        # PostgreSQL tables and view
+├── config/                  # categories, aliases, exchange rates, skills
+├── powerbi/                 # Power BI report
+├── assets/powerbi/          # icons used in the report
 ├── tests/
-├── data/
-│   ├── raw/          # generated locally, excluded from Git
-│   └── processed/    # generated locally, excluded from Git
-├── requirements.txt
-└── README.md
+├── data/                    # generated locally, excluded from Git
+├── compose.yaml             # PostgreSQL in Docker
+├── pyproject.toml           # ruff and pytest settings
+└── requirements.txt
 ```
 
 `parsers.py` and `scraper.py` are small compatibility facades preserving the
@@ -190,6 +248,13 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
+Start PostgreSQL (requires Docker). Set `POSTGRES_PASSWORD` in a local `.env`
+file first:
+
+```bash
+docker compose up -d
+```
+
 ## ▶️ Usage
 
 Start JupyterLab from the repository root:
@@ -209,16 +274,52 @@ the project from source:
    - `RUN_SELECTED_REFRESH`.
 3. Run only the collection operations that are required. Network operations
    are disabled by default.
-4. Run `data_preparation.ipynb` to create
-   `data/processed/nofluff_it_jobs_clean.csv`.
-5. Run `eda.ipynb` and `Modeling.ipynb`.
+4. Run `data_preparation.ipynb` to clean the data and load it into PostgreSQL.
+5. Run the EDA notebooks and `Modeling.ipynb`, or open the Power BI report.
 
 The scraper requires Chrome or another Selenium-compatible local browser.
 Collection should be performed responsibly and with an appropriate delay.
 
-## ✅ Tests
+## 📅 Weekly collection on Windows
 
-All unit tests run locally and do not access the job portal:
+`tools/collect_weekly.py` runs URL collection and incremental scraping without
+Jupyter, with at least a three-second delay between requests. It keeps old
+offers and adds previously unseen URLs to `data/raw/nofluff_it_jobs.csv`.
+After a complete collection it runs the preparation notebook and the
+PostgreSQL upsert; after a partial one it skips this step. Use
+`--collection-only` to update only the raw CSV and `--headed` to show Chrome.
+It does not retrain models or refresh Power BI.
+
+Register the task once in PowerShell, using the Python environment that has
+this project's requirements installed (adjust the interpreter path):
+
+```powershell
+.\tools\register_weekly_collection.ps1 -PythonPath 'G:\pandas\.venv\Scripts\python.exe' -Day Saturday -Time '08:00'
+```
+
+The task runs under your logged-in Windows account, without administrator
+rights or a stored password. The PC must be on and awake, with Chrome, internet
+access and the project available. `StartWhenAvailable` lets Windows start a
+missed trigger later; it does not wake a powered-off computer. A running
+instance is not duplicated, and the execution limit is 12 hours. Do not run
+notebook scraping while the scheduled collector is running.
+
+Each run writes `summary.json`, logs, discovered URLs and category statistics
+under `artifacts/collection/runs/`. The previous raw CSV is backed up as
+`artifacts/collection/jobs_before_latest_run.csv`. Valid new records are
+published atomically; failed validation leaves the working CSV unchanged.
+
+Exit codes: 0 = complete, 1 = failure, 2 = partial collection (some discovered
+URLs have no record), 3 = another collector holds the lock. A partial run keeps
+the valid new offers. Inspect the task with:
+
+```powershell
+Get-ScheduledTaskInfo -TaskName 'JobMarketIntelligence-WeeklyCollection'
+```
+
+## ✅ Tests and code quality
+
+All tests run locally and do not access the job portal:
 
 ```bash
 pytest -q
@@ -227,30 +328,39 @@ pytest -q
 Current result:
 
 ```text
-114 passed
+177 passed
 ```
 
-The suite covers salary, experience, workplace, location, company and section
-parsers as well as storage, refresh operations, driver lifecycle and pipeline
+The suite covers the parsers, the Pydantic offer schema, the cleaning steps,
+storage, refresh operations, browser restarts, weekly collection and pipeline
 error handling.
+
+The code uses type hints and Pydantic validation and is formatted and linted
+with [ruff](https://docs.astral.sh/ruff/) (settings in `pyproject.toml`):
+
+```bash
+ruff format src tests
+ruff check src tests
+```
 
 ## 🧹 Data-quality approach
 
+- Every scraped record is validated against a Pydantic schema before saving.
 - Raw source values are retained unless a deterministic correction is
   available.
 - Salary normalization and salary analysis use separate eligibility flags.
-- Thirteen implausible normalized salary observations remain in the cleaned
-  dataset but are excluded from salary comparisons and modeling.
+- Implausible normalized salaries remain in the cleaned dataset but are
+  excluded from salary comparisons and modeling.
 - Expired offers and invalid pages are detected during collection and
   validation.
 - Duplicate job URLs and identifiers are checked before analysis.
-- Currency conversion uses documented fixed NBP rates to preserve
-  reproducibility.
+- Currency conversion uses documented fixed NBP rates (in
+  `config/preparation.json`) to preserve reproducibility.
 
 ## ⚠️ Limitations
 
-- The data comes from one portal and a short collection period.
-- The dataset is cross-sectional and cannot describe changes over time.
+- The data comes from one portal.
+- Retrieval dates are not publication dates, so time trends are approximate.
 - Salary disclosure is not random, so salary modeling may be affected by
   selection bias.
 - B2B and employment-contract amounts are not economically equivalent because
@@ -262,90 +372,14 @@ error handling.
 
 ## 🛣️ Possible extensions
 
+- Question answering over job offers with retrieval-augmented generation
+  (pgvector in the existing PostgreSQL database).
 - Salary-transparency classification using all collected offers.
-- Time-series collection and analysis of changing market demand.
-- SQL analytical layer and a Power BI or Tableau dashboard.
 - Automated test execution with GitHub Actions.
+- Loading data into PostgreSQL directly from `src/` instead of the notebook.
 
 ## 👤 Author
 
 **Mateusz Wojno**
 
 [GitHub](https://github.com/MateuszWojno)
-
-
-## PostgreSQL modeling workflow
-
-`notebooks/Modeling.ipynb` is the single modeling notebook. It reads the complete
-cleaned dataset from PostgreSQL and separates August development data from later
-retrievals internally. The earlier model scores in this README refer to the
-original random-split experiment preserved in Git history; new grouped and
-later-collection results are not directly comparable.
-
-1. Start PostgreSQL and complete the cleaning/upsert notebook.
-2. For the first model version, set `RUN_TRAINING = True` in `Modeling.ipynb`.
-   Choose a new `MODEL_VERSION`; existing versions are never overwritten.
-3. Run all cells. Grouped CV compares five regressors and a median baseline;
-   predefined XGBoost variants and hyperparameters are evaluated on August only.
-4. For subsequent monitoring, set `RUN_TRAINING = False` and select the saved
-   version. Set the evaluation date bounds as needed. No model is fitted in this mode.
-5. Review the baseline comparison, sample counts and errors by experience.
-
-Local models, metadata and evaluation manifests are stored in
-`artifacts/modeling/` (ignored by Git). Artifacts contain the fixed technology
-mapping, training IDs/content fingerprints, a training-data hash, library
-versions and fitted preprocessing. Load only trusted joblib artifacts.
-Retain the same Python/library environment for evaluation.
-
-Retrieval dates are not publication dates. Exact-content overlap is excluded
-from later evaluation, but edited repostings may remain. Repeated monitoring
-windows are not independent tests. After tuning based on their results,
-reserve later collections for a new independent assessment. The current table
-is mutable; manifest hashes detect provenance but are not full data snapshots.
-
-
-## Weekly collection on Windows
-
-`tools/collect_weekly.py` runs URL collection and incremental scraping without
-Jupyter, in headless Chrome, with a three-second delay. It retains old offers
-and adds previously unseen URLs to the same `data/raw/nofluff_it_jobs.csv`.
-Retrieval timestamps remain attached to individual offers. This task does not
-run cleaning, update PostgreSQL, retrain models or refresh Power BI.
-
-Register the task once in PowerShell, using the Python environment that has
-this project's requirements installed (adjust the interpreter path):
-
-```powershell
-.\tools\register_weekly_collection.ps1 -PythonPath 'G:\pandas\.venv\Scripts\python.exe' -Day Saturday -Time '08:00'
-```
-
-The schedule uses the Windows local timezone. It runs under your logged-in
-Windows account, without administrator rights or storing a password. The PC
-must be on, the user logged in, and Chrome, internet access and the project
-available. `StartWhenAvailable` lets Windows start a missed trigger when the
-conditions allow; it does not wake a powered-off computer. Battery operation
-is allowed. A running instance is not duplicated; the execution limit is 12 hours.
-Do not run notebook scraping or refresh operations while the scheduled collector
-is running, since they do not use the scheduled collector's process lock.
-
-Each run writes `summary.json`, logs, discovered URLs and category statistics
-under `artifacts/collection/runs/`. The previous raw CSV is backed up as
-`artifacts/collection/jobs_before_latest_run.csv`. Valid new records are
-published atomically; failed validation leaves the working CSV unchanged.
-Failed runs may retain a staging CSV for diagnosis. Logs are local and ignored
-by Git; review disk usage periodically.
-
-Exit codes: 0 = complete, 1 = failure, 2 = partial collection (some discovered
-URLs have no record), 3 = another scheduled collector holds the lock. A partial
-run preserves valid new offers; unresolved URLs can be attempted again later.
-A successful run does not guarantee complete portal coverage: category pagination
-limits and site changes still require review.
-
-Inspect the task with:
-
-```powershell
-Get-ScheduledTaskInfo -TaskName 'JobMarketIntelligence-WeeklyCollection'
-```
-
-Use Windows Task Scheduler to change, disable or delete the schedule. Review
-the latest run summary before running data preparation and the PostgreSQL upsert.
