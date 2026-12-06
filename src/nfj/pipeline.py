@@ -1,5 +1,4 @@
 import logging
-from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -8,7 +7,7 @@ from selenium.common.exceptions import InvalidSessionIdException, WebDriverExcep
 from .config import CHECKPOINT_EVERY, DEFAULT_DELAY, ERROR_PATH, OUTPUT_PATH, URLS_PATH
 from .driver import create_driver
 from .job_scraper import InvalidJobPageError, scrape_job
-from .storage import load_existing_results, load_urls, save_errors, save_results
+from .storage import error_record, load_existing_results, load_urls, save_errors, save_results
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +62,7 @@ def scrape_jobs(
             except InvalidJobPageError as error:
                 consecutive_page_errors += 1
                 logger.warning("Invalid job page: %s", error)
-                errors.append(_error_record(url, error))
+                errors.append(error_record(url, error))
                 if consecutive_page_errors >= max_consecutive_page_errors:
                     logger.error(
                         "Too many invalid NFJ pages in a row. "
@@ -74,7 +73,7 @@ def scrape_jobs(
                 if not _is_driver_session_error(error):
                     consecutive_page_errors = 0
                     logger.exception("Failed to scrape job: %s", url)
-                    errors.append(_error_record(url, error))
+                    errors.append(error_record(url, error))
                     continue
 
                 logger.warning(
@@ -97,11 +96,11 @@ def scrape_jobs(
                 except Exception as retry_error:
                     consecutive_page_errors = 0
                     logger.exception("Retry failed after browser restart: %s", url)
-                    errors.append(_error_record(url, retry_error))
+                    errors.append(error_record(url, retry_error))
             except Exception as error:
                 consecutive_page_errors = 0
                 logger.exception("Failed to scrape job: %s", url)
-                errors.append(_error_record(url, error))
+                errors.append(error_record(url, error))
 
             if processed > 0 and processed % checkpoint_every == 0:
                 df_checkpoint = save_results(results, output_path)
@@ -123,11 +122,3 @@ def scrape_jobs(
         output_path,
     )
     return df_final
-
-
-def _error_record(url: str, error: BaseException) -> dict[str, str]:
-    return {
-        "url": url,
-        "error": str(error),
-        "scraped_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-    }

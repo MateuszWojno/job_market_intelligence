@@ -1,6 +1,5 @@
 import logging
 from collections.abc import Iterable
-from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -8,7 +7,7 @@ import pandas as pd
 from .config import CHECKPOINT_EVERY, DEFAULT_DELAY, ERROR_PATH, OUTPUT_PATH
 from .driver import create_driver
 from .job_scraper import scrape_job
-from .storage import load_existing_results, save_errors, save_results
+from .storage import error_record, load_existing_results, save_errors, save_results
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +62,7 @@ def refresh_missing_salary_periods(
                 )
             except Exception as error:
                 logger.exception("Failed to refresh salary period: %s", url)
-                errors.append(_error_record(url, error))
+                errors.append(error_record(url, error))
 
             if updated > 0 and updated % checkpoint_every == 0:
                 save_results(results, output_path)
@@ -124,7 +123,7 @@ def refresh_job_records(
                 logger.info("Selected job updated: %s | title=%s", url, refreshed.get("title"))
             except Exception as error:
                 logger.exception("Failed to refresh selected job: %s", url)
-                errors.append(_error_record(url, error))
+                errors.append(error_record(url, error))
 
             if updated > 0 and updated % checkpoint_every == 0:
                 save_results(results, output_path)
@@ -142,11 +141,3 @@ def refresh_job_records(
         output_path,
     )
     return df_final
-
-
-def _error_record(url: str, error: BaseException) -> dict[str, str]:
-    return {
-        "url": url,
-        "error": str(error),
-        "scraped_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-    }

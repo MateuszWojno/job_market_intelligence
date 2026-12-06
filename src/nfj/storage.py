@@ -1,5 +1,6 @@
 import os
 import tempfile
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -91,3 +92,12 @@ def save_errors(errors: list[dict[str, str]], error_path: Path = ERROR_PATH) -> 
     df_errors = pd.DataFrame(errors)
 
     atomic_csv(df_errors, error_path)
+
+
+def error_record(url: str, error: BaseException) -> dict[str, str]:
+    """Describe one failed URL for the scraping-errors CSV."""
+    return {
+        "url": url,
+        "error": str(error),
+        "scraped_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    }
