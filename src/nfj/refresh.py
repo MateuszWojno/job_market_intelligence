@@ -5,8 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 from .config import CHECKPOINT_EVERY, DEFAULT_DELAY, ERROR_PATH, OUTPUT_PATH
-from .driver import create_driver
-from .job_scraper import scrape_job
+from .pipeline import BrowserSession
 from .storage import error_record, load_existing_results, save_errors, save_results
 
 logger = logging.getLogger(__name__)
@@ -38,7 +37,7 @@ def refresh_missing_salary_periods(
         return pd.DataFrame(results)
 
     records_by_url = {record["url"]: record for record in results if pd.notna(record.get("url"))}
-    driver = create_driver(headless=headless)
+    browser = BrowserSession(headless=headless)
     errors: list[dict[str, str]] = []
     updated = 0
     unresolved = 0
@@ -48,7 +47,7 @@ def refresh_missing_salary_periods(
             url = record["url"]
             logger.info("Refreshing salary period %d/%d: %s", index, len(candidates), url)
             try:
-                refreshed = scrape_job(driver=driver, url=url, delay=delay)
+                refreshed = browser.scrape(url, delay)
                 if refreshed.get("salary_period") is None:
                     unresolved += 1
                     logger.warning("Salary period is still missing: %s", url)
@@ -70,7 +69,7 @@ def refresh_missing_salary_periods(
     finally:
         df_final = save_results(results, output_path)
         save_errors(errors, error_path)
-        driver.quit()
+        browser.quit()
 
     logger.info(
         "Salary-period refresh completed: checked=%d | updated=%d | unresolved=%d | "
@@ -109,7 +108,7 @@ def refresh_job_records(
     if not selected_urls:
         return pd.DataFrame(results)
 
-    driver = create_driver(headless=headless)
+    browser = BrowserSession(headless=headless)
     errors: list[dict[str, str]] = []
     updated = 0
 
@@ -117,7 +116,7 @@ def refresh_job_records(
         for index, url in enumerate(selected_urls, start=1):
             logger.info("Refreshing selected job %d/%d: %s", index, len(selected_urls), url)
             try:
-                refreshed = scrape_job(driver=driver, url=url, delay=delay)
+                refreshed = browser.scrape(url, delay)
                 results[record_indexes[url]] = refreshed
                 updated += 1
                 logger.info("Selected job updated: %s | title=%s", url, refreshed.get("title"))
@@ -131,7 +130,7 @@ def refresh_job_records(
     finally:
         df_final = save_results(results, output_path)
         save_errors(errors, error_path)
-        driver.quit()
+        browser.quit()
 
     logger.info(
         "Selected-job refresh completed: selected=%d | updated=%d | errors=%d | output=%s",

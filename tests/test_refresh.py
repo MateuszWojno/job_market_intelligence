@@ -1,5 +1,6 @@
 import pandas as pd
 
+import nfj.pipeline as browser_module
 import nfj.refresh as module
 
 
@@ -15,7 +16,7 @@ def configure_refresh(monkeypatch, records):
     driver = FakeDriver()
     saved_errors = []
     monkeypatch.setattr(module, "load_existing_results", lambda path: (records, set()))
-    monkeypatch.setattr(module, "create_driver", lambda headless: driver)
+    monkeypatch.setattr(browser_module, "create_driver", lambda headless: driver)
     monkeypatch.setattr(module, "save_results", lambda rows, path: pd.DataFrame(rows))
     monkeypatch.setattr(
         module, "save_errors", lambda errors, path: saved_errors.append(errors.copy())
@@ -36,7 +37,7 @@ def test_refresh_missing_salary_periods_updates_only_eligible_records(monkeypatc
         calls.append(url)
         return {"salary_min": 100, "salary_max": 150, "salary_currency": "PLN", "salary_period": "hour"}
 
-    monkeypatch.setattr(module, "scrape_job", scrape)
+    monkeypatch.setattr(browser_module, "scrape_job", scrape)
     result = module.refresh_missing_salary_periods(
         output_path=tmp_path / "jobs.csv",
         error_path=tmp_path / "errors.csv",
@@ -52,7 +53,7 @@ def test_refresh_missing_salary_periods_updates_only_eligible_records(monkeypatc
 def test_refresh_missing_salary_periods_keeps_unresolved_value(monkeypatch, tmp_path):
     records = [{"url": "a", "salary_min": 100, "salary_max": 150, "salary_currency": "PLN", "salary_period": None}]
     driver, errors = configure_refresh(monkeypatch, records)
-    monkeypatch.setattr(module, "scrape_job", lambda **kwargs: {"salary_period": None})
+    monkeypatch.setattr(browser_module, "scrape_job", lambda **kwargs: {"salary_period": None})
 
     result = module.refresh_missing_salary_periods(
         output_path=tmp_path / "jobs.csv", error_path=tmp_path / "errors.csv", delay=0
@@ -71,7 +72,7 @@ def test_refresh_job_records_deduplicates_selection_and_replaces_record(monkeypa
         calls.append(url)
         return {"url": url, "title": "New"}
 
-    monkeypatch.setattr(module, "scrape_job", scrape)
+    monkeypatch.setattr(browser_module, "scrape_job", scrape)
     result = module.refresh_job_records(
         ["a", "a", "missing"],
         output_path=tmp_path / "jobs.csv",
@@ -92,7 +93,7 @@ def test_refresh_job_records_preserves_record_after_error(monkeypatch, tmp_path)
     def fail(**kwargs):
         raise RuntimeError("failure")
 
-    monkeypatch.setattr(module, "scrape_job", fail)
+    monkeypatch.setattr(browser_module, "scrape_job", fail)
     result = module.refresh_job_records(
         ["a"], output_path=tmp_path / "jobs.csv", error_path=tmp_path / "errors.csv", delay=0
     )

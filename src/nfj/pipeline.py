@@ -1,5 +1,6 @@
 import logging
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 from selenium.common.exceptions import InvalidSessionIdException, WebDriverException
@@ -20,6 +21,37 @@ def _is_driver_session_error(error: WebDriverException) -> bool:
     return "invalid session id" in message or "session deleted" in message
 
 
+class BrowserSession:
+    """One Chrome browser that is restarted once per URL if its session is lost."""
+
+    def __init__(self, headless: bool = False) -> None:
+        self.headless = headless
+        self.driver = create_driver(headless=headless)
+
+    def scrape(self, url: str, delay: float) -> dict[str, Any]:
+        """Scrape one offer; after a lost browser session, restart Chrome and retry once."""
+        try:
+            return scrape_job(driver=self.driver, url=url, delay=delay)
+        except WebDriverException as error:
+            if not _is_driver_session_error(error):
+                raise
+        logger.warning(
+            "Chrome session ended while scraping %s. Restarting the browser and retrying once.", url
+        )
+        self.restart()
+        return scrape_job(driver=self.driver, url=url, delay=delay)
+
+    def restart(self) -> None:
+        self.quit()
+        self.driver = create_driver(headless=self.headless)
+
+    def quit(self) -> None:
+        try:
+            self.driver.quit()
+        except WebDriverException:
+            logger.warning("Chrome session was already closed.")
+
+
 def scrape_jobs(
     urls_path: Path = URLS_PATH,
     output_path: Path = OUTPUT_PATH,
@@ -37,7 +69,7 @@ def scrape_jobs(
     logger.info("URLs to check: %d", len(urls))
     results, scraped_urls = load_existing_results(output_path)
     logger.info("Already scraped: %d", len(scraped_urls))
-    driver = create_driver(headless=headless)
+    browser = BrowserSession(headless=headless)
     errors: list[dict[str, str]] = []
     processed = 0
     consecutive_page_errors = 0
@@ -48,7 +80,7 @@ def scrape_jobs(
                 continue
             logger.info("Scraping job %d/%d: %s", index, len(urls), url)
             try:
-                job = scrape_job(driver=driver, url=url, delay=delay)
+                job = browser.scrape(url, delay)
                 results.append(job)
                 scraped_urls.add(url)
                 processed += 1
@@ -69,34 +101,6 @@ def scrape_jobs(
                         "Stopping the scraper to protect data quality."
                     )
                     break
-            except (InvalidSessionIdException, WebDriverException) as error:
-                if not _is_driver_session_error(error):
-                    consecutive_page_errors = 0
-                    logger.exception("Failed to scrape job: %s", url)
-                    errors.append(error_record(url, error))
-                    continue
-
-                logger.warning(
-                    "Chrome session ended while scraping %s. "
-                    "Restarting the browser and retrying once.",
-                    url,
-                )
-                try:
-                    driver.quit()
-                except WebDriverException:
-                    pass
-                driver = create_driver(headless=headless)
-                try:
-                    job = scrape_job(driver=driver, url=url, delay=delay)
-                    results.append(job)
-                    scraped_urls.add(url)
-                    processed += 1
-                    consecutive_page_errors = 0
-                    logger.info("Scraped job after browser restart: %s", job.get("title"))
-                except Exception as retry_error:
-                    consecutive_page_errors = 0
-                    logger.exception("Retry failed after browser restart: %s", url)
-                    errors.append(error_record(url, retry_error))
             except Exception as error:
                 consecutive_page_errors = 0
                 logger.exception("Failed to scrape job: %s", url)
@@ -109,10 +113,7 @@ def scrape_jobs(
     finally:
         df_final = save_results(results, output_path)
         save_errors(errors, error_path)
-        try:
-            driver.quit()
-        except WebDriverException:
-            logger.warning("Chrome session was already closed during cleanup.")
+        browser.quit()
 
     logger.info(
         "Scraping completed: total=%d | new=%d | errors=%d | output=%s",
