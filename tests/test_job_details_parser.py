@@ -1,5 +1,7 @@
 from types import SimpleNamespace
 
+from selenium.common.exceptions import WebDriverException
+
 from nfj.job_details_parser import (
     extract_category,
     extract_contract_type,
@@ -16,7 +18,7 @@ class FakeDriver:
 
     def find_elements(self, by, selector):
         if self.raises:
-            raise RuntimeError("DOM unavailable")
+            raise WebDriverException("DOM unavailable")
         return self.elements
 
 

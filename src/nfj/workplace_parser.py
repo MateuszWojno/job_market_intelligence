@@ -1,6 +1,10 @@
 import re
 
-def parse_workplace(text):
+from .models import Workplace
+
+
+def parse_workplace(text: str | None) -> Workplace | None:
+    """Classify the work arrangement; explicit 'no remote work' wins over other hints."""
     if not text:
         return None
 
@@ -38,8 +42,3 @@ def parse_workplace(text):
         return "Onsite"
 
     return None
-
-
-# ============================================================
-# COMPANY INFO
-

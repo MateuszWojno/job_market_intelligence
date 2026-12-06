@@ -13,4 +13,6 @@ ERROR_PATH = DATA_DIR / "nofluff_scraping_errors.csv"
 DEFAULT_DELAY = 1.0
 CHECKPOINT_EVERY = 25
 
-CATEGORIES = list(json.loads((PROJECT_ROOT / "config" / "it_categories.json").read_text(encoding="utf-8")))
+CATEGORIES: list[str] = list(
+    json.loads((PROJECT_ROOT / "config" / "it_categories.json").read_text(encoding="utf-8"))
+)

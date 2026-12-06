@@ -2,7 +2,8 @@ from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
 
 
-def create_driver(headless=False):
+def create_driver(headless: bool = False) -> webdriver.Chrome:
+    """Start Chrome with notifications and pop-up blocking disabled."""
     options = Options()
 
     if headless:

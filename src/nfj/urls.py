@@ -5,11 +5,7 @@ from pathlib import Path
 import pandas as pd
 from selenium.webdriver.common.by import By
 
-from .config import (
-    CATEGORIES,
-    DEFAULT_DELAY,
-    URLS_PATH,
-)
+from .config import CATEGORIES, DEFAULT_DELAY, URLS_PATH
 from .driver import create_driver
 
 logger = logging.getLogger(__name__)
@@ -19,16 +15,15 @@ IT_CARD_CATEGORIES = {slug.replace("-", "") for slug in CATEGORIES}
 
 
 def collect_job_urls(
-    categories=None,
-    output_path=URLS_PATH,
-    max_pages_per_category=20,
-    delay=DEFAULT_DELAY,
-    headless=False,
-    max_empty_page_retries=2,
-    retry_delay=5.0,
-):
-
-
+    categories: list[str] | None = None,
+    output_path: str | Path = URLS_PATH,
+    max_pages_per_category: int = 20,
+    delay: float = DEFAULT_DELAY,
+    headless: bool = False,
+    max_empty_page_retries: int = 2,
+    retry_delay: float = 5.0,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Collect IT offer URLs from category listings and save them atomically."""
     if categories is None:
         categories = CATEGORIES
 
@@ -36,40 +31,27 @@ def collect_job_urls(
 
     driver = create_driver(headless=headless)
 
-    all_urls = set()
-    statistics = []
+    all_urls: set[str] = set()
+    statistics: list[dict[str, object]] = []
 
     try:
         for category in categories:
             logger.info("Collecting category: %s", category)
 
-            category_urls = set()
-            seen_listing_urls = set()
+            category_urls: set[str] = set()
+            seen_listing_urls: set[str] = set()
             global_before = len(all_urls)
 
-            for page in range(
-                1,
-                max_pages_per_category + 1,
-            ):
-                url = (
-                    f"https://nofluffjobs.com/pl/"
-                    f"{category}?page={page}"
-                )
+            for page in range(1, max_pages_per_category + 1):
+                url = f"https://nofluffjobs.com/pl/{category}?page={page}"
 
-                logger.info(
-                    "Collecting category page %d: %s",
-                    page,
-                    url,
-                )
+                logger.info("Collecting category page %d: %s", page, url)
 
                 try:
-                    page_urls = set()
-                    listing_urls = set()
+                    page_urls: set[str] = set()
+                    listing_urls: set[str] = set()
 
-                    for attempt in range(
-                        1,
-                        max_empty_page_retries + 2,
-                    ):
+                    for attempt in range(1, max_empty_page_retries + 2):
                         driver.get(url)
                         time.sleep(delay)
 
@@ -81,23 +63,16 @@ def collect_job_urls(
                             )
 
                         elements = driver.find_elements(
-                            By.CSS_SELECTOR,
-                            "a.posting-list-item[href*='/job/']",
+                            By.CSS_SELECTOR, "a.posting-list-item[href*='/job/']"
                         )
 
                         for element in elements:
-                            href = element.get_attribute(
-                                "href"
-                            )
+                            href = element.get_attribute("href")
 
                             if not href or "/job/" not in href:
                                 continue
 
-                            href = (
-                                href
-                                .split("?")[0]
-                                .rstrip("/")
-                            )
+                            href = href.split("?")[0].rstrip("/")
 
                             listing_urls.add(href)
                             classes = (element.get_attribute("class") or "").split()
@@ -111,10 +86,7 @@ def collect_job_urls(
                         if listing_urls:
                             break
 
-                        if (
-                            attempt
-                            <= max_empty_page_retries
-                        ):
+                        if attempt <= max_empty_page_retries:
                             logger.warning(
                                 "Empty page - retrying in a "
                                 "new browser session "
@@ -123,9 +95,7 @@ def collect_job_urls(
                             )
                             driver.quit()
                             time.sleep(retry_delay)
-                            driver = create_driver(
-                                headless=headless
-                            )
+                            driver = create_driver(headless=headless)
 
                     if not listing_urls:
                         if page == 1:
@@ -136,21 +106,14 @@ def collect_job_urls(
                             )
 
                         logger.info(
-                            "Empty page after retries - "
-                            "treating it as the end of pagination."
+                            "Empty page after retries - treating it as the end of pagination."
                         )
                         break
 
-                    new_category_urls = (
-                        page_urls - category_urls
-                    )
+                    new_category_urls = page_urls - category_urls
 
-                    category_urls.update(
-                        page_urls
-                    )
-                    all_urls.update(
-                        page_urls
-                    )
+                    category_urls.update(page_urls)
+                    all_urls.update(page_urls)
 
                     logger.info(
                         "Page collected: urls=%d | new_in_category=%d | "
@@ -162,18 +125,13 @@ def collect_job_urls(
                     )
 
                     if listing_urls.issubset(seen_listing_urls):
-                        logger.info(
-                            "No new offers in category - "
-                            "stopping category."
-                        )
+                        logger.info("No new offers in category - stopping category.")
                         break
                     seen_listing_urls.update(listing_urls)
 
                 except Exception as error:
                     logger.exception(
-                        "URL collection failed for category=%s page=%d",
-                        category,
-                        page,
+                        "URL collection failed for category=%s page=%d", category, page
                     )
                     raise RuntimeError(
                         "URL collection failed. The existing URL "
@@ -183,16 +141,9 @@ def collect_job_urls(
             statistics.append(
                 {
                     "category": category,
-                    "category_urls": len(
-                        category_urls
-                    ),
-                    "new_global_urls": (
-                        len(all_urls)
-                        - global_before
-                    ),
-                    "total_urls": len(
-                        all_urls
-                    ),
+                    "category_urls": len(category_urls),
+                    "new_global_urls": (len(all_urls) - global_before),
+                    "total_urls": len(all_urls),
                 }
             )
 
@@ -202,36 +153,19 @@ def collect_job_urls(
     if not all_urls:
         raise RuntimeError("No verified IT cards collected; the existing URL file was preserved.")
 
-    df_urls = pd.DataFrame(
-        {
-            "url": sorted(all_urls)
-        }
-    )
+    df_urls = pd.DataFrame({"url": sorted(all_urls)})
 
-    temporary_path = output_path.with_suffix(
-        ".tmp.csv"
-    )
+    temporary_path = output_path.with_suffix(".tmp.csv")
 
-    df_urls.to_csv(
-        temporary_path,
-        index=False,
-        encoding="utf-8-sig",
-    )
+    df_urls.to_csv(temporary_path, index=False, encoding="utf-8-sig")
 
     temporary_path.replace(output_path)
 
-    df_stats = pd.DataFrame(
-        statistics
-    )
+    df_stats = pd.DataFrame(statistics)
 
     logger.info(
-        "URL collection completed: total_unique_urls=%d | output=%s",
-        len(df_urls),
-        output_path,
+        "URL collection completed: total_unique_urls=%d | output=%s", len(df_urls), output_path
     )
-    logger.info(
-        "URL collection statistics:\n%s",
-        df_stats.to_string(index=False),
-    )
+    logger.info("URL collection statistics:\n%s", df_stats.to_string(index=False))
 
     return df_urls, df_stats

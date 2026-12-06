@@ -1,5 +1,7 @@
 import logging
+from collections.abc import Iterable
 from datetime import datetime
+from pathlib import Path
 
 import pandas as pd
 
@@ -12,13 +14,18 @@ logger = logging.getLogger(__name__)
 
 
 def refresh_missing_salary_periods(
-    output_path=OUTPUT_PATH, error_path=ERROR_PATH, max_jobs=None,
-    delay=DEFAULT_DELAY, checkpoint_every=CHECKPOINT_EVERY, headless=False,
-):
+    output_path: Path = OUTPUT_PATH,
+    error_path: Path = ERROR_PATH,
+    max_jobs: int | None = None,
+    delay: float = DEFAULT_DELAY,
+    checkpoint_every: int = CHECKPOINT_EVERY,
+    headless: bool = False,
+) -> pd.DataFrame:
     """Re-scrape only paid offers whose salary period is missing."""
     results, _ = load_existing_results(output_path)
     candidates = [
-        record for record in results
+        record
+        for record in results
         if pd.isna(record.get("salary_period"))
         and pd.notna(record.get("salary_min"))
         and pd.notna(record.get("salary_max"))
@@ -31,12 +38,9 @@ def refresh_missing_salary_periods(
     if not candidates:
         return pd.DataFrame(results)
 
-    records_by_url = {
-        record["url"]: record for record in results
-        if pd.notna(record.get("url"))
-    }
+    records_by_url = {record["url"]: record for record in results if pd.notna(record.get("url"))}
     driver = create_driver(headless=headless)
-    errors = []
+    errors: list[dict[str, str]] = []
     updated = 0
     unresolved = 0
 
@@ -54,7 +58,9 @@ def refresh_missing_salary_periods(
                 for column in ("salary_min", "salary_max", "salary_currency", "salary_period"):
                     target[column] = refreshed.get(column)
                 updated += 1
-                logger.info("Salary period updated: %s | period=%s", url, refreshed.get("salary_period"))
+                logger.info(
+                    "Salary period updated: %s | period=%s", url, refreshed.get("salary_period")
+                )
             except Exception as error:
                 logger.exception("Failed to refresh salary period: %s", url)
                 errors.append(_error_record(url, error))
@@ -68,26 +74,36 @@ def refresh_missing_salary_periods(
         driver.quit()
 
     logger.info(
-        "Salary-period refresh completed: checked=%d | updated=%d | unresolved=%d | errors=%d | output=%s",
-        len(candidates), updated, unresolved, len(errors), output_path,
+        "Salary-period refresh completed: checked=%d | updated=%d | unresolved=%d | "
+        "errors=%d | output=%s",
+        len(candidates),
+        updated,
+        unresolved,
+        len(errors),
+        output_path,
     )
     return df_final
 
 
 def refresh_job_records(
-    urls, output_path=OUTPUT_PATH, error_path=ERROR_PATH, max_jobs=None,
-    delay=DEFAULT_DELAY, checkpoint_every=CHECKPOINT_EVERY, headless=False,
-):
+    urls: Iterable[str],
+    output_path: Path = OUTPUT_PATH,
+    error_path: Path = ERROR_PATH,
+    max_jobs: int | None = None,
+    delay: float = DEFAULT_DELAY,
+    checkpoint_every: int = CHECKPOINT_EVERY,
+    headless: bool = False,
+) -> pd.DataFrame:
     """Replace selected records after a successful fresh scrape."""
     results, _ = load_existing_results(output_path)
     record_indexes = {
-        record["url"]: index for index, record in enumerate(results)
-        if pd.notna(record.get("url"))
+        record["url"]: index for index, record in enumerate(results) if pd.notna(record.get("url"))
     }
-    selected_urls = list(dict.fromkeys(
-        str(url).strip() for url in urls
-        if pd.notna(url) and str(url).strip() in record_indexes
-    ))
+    selected_urls = list(
+        dict.fromkeys(
+            str(url).strip() for url in urls if pd.notna(url) and str(url).strip() in record_indexes
+        )
+    )
     if max_jobs is not None:
         selected_urls = selected_urls[:max_jobs]
     logger.info("Selected jobs to refresh: %d", len(selected_urls))
@@ -95,7 +111,7 @@ def refresh_job_records(
         return pd.DataFrame(results)
 
     driver = create_driver(headless=headless)
-    errors = []
+    errors: list[dict[str, str]] = []
     updated = 0
 
     try:
@@ -120,12 +136,15 @@ def refresh_job_records(
 
     logger.info(
         "Selected-job refresh completed: selected=%d | updated=%d | errors=%d | output=%s",
-        len(selected_urls), updated, len(errors), output_path,
+        len(selected_urls),
+        updated,
+        len(errors),
+        output_path,
     )
     return df_final
 
 
-def _error_record(url, error):
+def _error_record(url: str, error: BaseException) -> dict[str, str]:
     return {
         "url": url,
         "error": str(error),
