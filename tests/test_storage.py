@@ -2,6 +2,7 @@ import pandas as pd
 import pytest
 
 from nfj.storage import (
+    atomic_csv,
     load_existing_results,
     load_urls,
     save_errors,
@@ -60,3 +61,12 @@ def test_save_errors_writes_only_nonempty_collection(tmp_path):
     assert pd.read_csv(path).to_dict("records") == [
         {"url": "a", "error": "failure"}
     ]
+
+
+def test_atomic_csv_creates_missing_folders_and_leaves_no_temporary_file(tmp_path):
+    output = tmp_path / "data" / "raw" / "urls.csv"
+
+    atomic_csv(pd.DataFrame({"url": ["a"]}), output)
+
+    assert pd.read_csv(output, encoding="utf-8-sig")["url"].tolist() == ["a"]
+    assert list(output.parent.iterdir()) == [output]
