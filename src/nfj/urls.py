@@ -7,6 +7,7 @@ from selenium.webdriver.common.by import By
 
 from .config import CATEGORIES, DEFAULT_DELAY, URLS_PATH
 from .driver import create_driver
+from .storage import atomic_csv
 
 logger = logging.getLogger(__name__)
 
@@ -155,11 +156,7 @@ def collect_job_urls(
 
     df_urls = pd.DataFrame({"url": sorted(all_urls)})
 
-    temporary_path = output_path.with_suffix(".tmp.csv")
-
-    df_urls.to_csv(temporary_path, index=False, encoding="utf-8-sig")
-
-    temporary_path.replace(output_path)
+    atomic_csv(df_urls, output_path)
 
     df_stats = pd.DataFrame(statistics)
 
