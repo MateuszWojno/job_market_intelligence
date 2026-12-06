@@ -36,7 +36,8 @@ INVALID_PAGE_MARKERS = (
     "err_connection", "err_name_not_resolved", "err_timed_out",
     "err_http2_protocol_error", "502 bad gateway", "503 service unavailable",
     "504 gateway time-out", "access denied", "verify you are human",
-    "just a moment",
+    "just a moment", "403 error", "request could not be satisfied",
+    "request blocked (cloudfront)",
 )
 
 
