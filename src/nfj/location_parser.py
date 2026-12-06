@@ -34,10 +34,8 @@ CITY_SLUGS = {
 }
 
 
-def extract_job_locations(
-    text,
-    url=None,
-):
+def extract_job_locations(text: str | None, url: str | None = None) -> str | None:
+    """Return the location line from offer details, else a city found in the URL slug."""
     if text:
         patterns = [
             r"(?:^|\n)Lokalizacja:\s*([^\n]+)",
@@ -46,42 +44,21 @@ def extract_job_locations(
         ]
 
         for pattern in patterns:
-            match = re.search(
-                pattern,
-                text,
-                re.IGNORECASE,
-            )
+            match = re.search(pattern, text, re.IGNORECASE)
 
             if match:
-                value = clean_text(
-                    match.group(1)
-                )
+                value = clean_text(match.group(1))
 
                 if value:
                     return value
 
     if url:
-        try:
-            slug = (
-                urlparse(url)
-                .path
-                .rstrip("/")
-                .split("/")[-1]
-                .lower()
-            )
-
-            for city_slug, city_name in sorted(
-                CITY_SLUGS.items(),
-                key=lambda item: len(item[0]),
-                reverse=True,
-            ):
-                if re.search(
-                    rf"(?:^|-){re.escape(city_slug)}(?:-|$)",
-                    slug,
-                ):
-                    return city_name
-
-        except Exception:
-            pass
+        slug = urlparse(url).path.rstrip("/").split("/")[-1].lower()
+        # Longest slugs first, so "zielona-gora" wins over shorter partial matches.
+        for city_slug, city_name in sorted(
+            CITY_SLUGS.items(), key=lambda item: len(item[0]), reverse=True
+        ):
+            if re.search(rf"(?:^|-){re.escape(city_slug)}(?:-|$)", slug):
+                return city_name
 
     return None

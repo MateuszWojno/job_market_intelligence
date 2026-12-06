@@ -1,4 +1,5 @@
 import pytest
+from selenium.common.exceptions import WebDriverException
 
 from nfj.utils import (
     clean_text,
@@ -23,12 +24,12 @@ class FakeDriver:
 
     def find_element(self, by, selector):
         if self.fail:
-            raise RuntimeError("driver error")
+            raise WebDriverException("driver error")
         return FakeElement(self.body_text)
 
     def find_elements(self, by, selector):
         if self.fail:
-            raise RuntimeError("driver error")
+            raise WebDriverException("driver error")
         return self.elements_by_selector.get(selector, [])
 
 

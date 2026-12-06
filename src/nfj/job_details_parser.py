@@ -1,10 +1,17 @@
+import logging
 import re
 
+from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.common.by import By
+from selenium.webdriver.remote.webdriver import WebDriver
 
 from .utils import clean_text
 
-def extract_offer_details(body_text):
+logger = logging.getLogger(__name__)
+
+
+def extract_offer_details(body_text: str) -> str:
+    """Return the 'Szczegóły oferty' block, or the whole text when it is missing."""
     if not body_text:
         return ""
 
@@ -21,10 +28,9 @@ def extract_offer_details(body_text):
 
     return body_text
 
-def extract_category(
-    driver,
-    body_text=None,
-):
+
+def extract_category(driver: WebDriver, body_text: str | None = None) -> str | None:
+    """Read the category link from the DOM, falling back to the page text."""
     try:
         elements = driver.find_elements(
             By.XPATH,
@@ -34,15 +40,13 @@ def extract_category(
         )
 
         for element in elements:
-            category = clean_text(
-                element.text
-            )
+            category = clean_text(element.text)
 
             if category:
                 return category
 
-    except Exception:
-        pass
+    except WebDriverException as error:
+        logger.debug("Category element unavailable, using page text: %s", error)
 
     if not body_text:
         return None
@@ -63,60 +67,39 @@ def extract_category(
 
     return category or None
 
-def extract_contract_type(text):
+
+def extract_contract_type(text: str | None) -> str | None:
+    """Return all contract types found in the text, comma-separated."""
     if not text:
         return None
 
     contract_patterns = [
-        (
-            "B2B",
-            r"\bB2B\b",
-        ),
+        ("B2B", r"\bB2B\b"),
         (
             "Umowa o pracę",
             r"Umowa o pracę|"
             r"Contract of Employment|"
             r"Employment Contract",
         ),
-        (
-            "Umowa zlecenie",
-            r"Umowa zlecenie",
-        ),
-        (
-            "Umowa o dzieło",
-            r"Umowa o dzieło",
-        ),
+        ("Umowa zlecenie", r"Umowa zlecenie"),
+        ("Umowa o dzieło", r"Umowa o dzieło"),
     ]
 
-    found = []
+    found: list[str] = []
 
     for label, pattern in contract_patterns:
-        if re.search(
-            pattern,
-            text,
-            re.IGNORECASE,
-        ):
-            found.append(
-                label
-            )
+        if re.search(pattern, text, re.IGNORECASE):
+            found.append(label)
 
-    found = list(
-        dict.fromkeys(
-            found
-        )
-    )
+    found = list(dict.fromkeys(found))
 
     if not found:
         return None
 
-    return ", ".join(
-        found
-    )
+    return ", ".join(found)
 
 
-# ============================================================
-
-def extract_valid_until(body_text):
+def extract_valid_until(body_text: str | None) -> str | None:
     if not body_text:
         return None
 
@@ -133,11 +116,7 @@ def extract_valid_until(body_text):
     return match.group(1)
 
 
-# ============================================================
-# START DATE
-# ============================================================
-
-def extract_start_date(text):
+def extract_start_date(text: str | None) -> str | None:
     if not text:
         return None
 
@@ -152,6 +131,4 @@ def extract_start_date(text):
     if not match:
         return None
 
-    return clean_text(
-        match.group(1)
-    )
+    return clean_text(match.group(1))

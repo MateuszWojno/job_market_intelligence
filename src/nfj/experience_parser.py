@@ -1,44 +1,30 @@
 import re
 
-def parse_experience(text):
+from .models import ExperienceLevel
+
+
+def parse_experience(text: str | None) -> tuple[ExperienceLevel | None, int | None]:
+    """Return the first seniority label and the minimum years of experience found."""
     if not text:
         return None, None
 
-    experience = None
-    experience_years_min = None
+    experience: ExperienceLevel | None = None
+    experience_years_min: int | None = None
 
-    levels = [
-        "Junior",
-        "Mid",
-        "Senior",
-        "Expert",
-    ]
+    levels: list[ExperienceLevel] = ["Junior", "Mid", "Senior", "Expert"]
 
     for level in levels:
-        if re.search(
-            rf"\b{level}\b",
-            text,
-            re.IGNORECASE,
-        ):
+        if re.search(rf"\b{level}\b", text, re.IGNORECASE):
             experience = level
             break
 
-    range_patterns = [
-        r"(\d+)\s*[–-]\s*(\d+)\s*(?:lat|lata|years?)",
-        r"(\d+)\s*to\s*(\d+)\s*years?",
-    ]
+    range_patterns = [r"(\d+)\s*[–-]\s*(\d+)\s*(?:lat|lata|years?)", r"(\d+)\s*to\s*(\d+)\s*years?"]
 
     for pattern in range_patterns:
-        match = re.search(
-            pattern,
-            text,
-            re.IGNORECASE,
-        )
+        match = re.search(pattern, text, re.IGNORECASE)
 
         if match:
-            experience_years_min = int(
-                match.group(1)
-            )
+            experience_years_min = int(match.group(1))
             break
 
     if experience_years_min is None:
@@ -49,23 +35,10 @@ def parse_experience(text):
         ]
 
         for pattern in patterns:
-            match = re.search(
-                pattern,
-                text,
-                re.IGNORECASE,
-            )
+            match = re.search(pattern, text, re.IGNORECASE)
 
             if match:
-                experience_years_min = int(
-                    match.group(1)
-                )
+                experience_years_min = int(match.group(1))
                 break
 
-    return (
-        experience,
-        experience_years_min,
-    )
-
-
-# ============================================================
-
+    return experience, experience_years_min

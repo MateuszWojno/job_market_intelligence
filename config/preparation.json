@@ -1,0 +1,33 @@
+{
+  "category_aliases": {
+    "ai": "AI/ML",
+    "game dev": "GameDev",
+    "inne it": "Other IT"
+  },
+  "expired_company_label": "Zobacz profil firmy",
+  "company_aliases": {
+    "Allegro sp. z o.o.": "Allegro",
+    "DCG sp. z o.o.": "DCG",
+    "Finture Sp. z o.o": "Finture",
+    "Finture Sp. z o.o.": "Finture",
+    "Iteamly": "iTeamly",
+    "UNITY-T GROUP": "Unity-T Group",
+    "Comscore (via CC)": "Comscore via CC"
+  },
+  "location_aliases": {
+    "Warsaw, Poland": "Warszawa"
+  },
+  "salary": {
+    "hours_per_month": 168,
+    "days_per_month": 21,
+    "months_per_year": 12,
+    "monthly_min_pln": 5000,
+    "monthly_max_pln": 100000,
+    "exchange_rate_date": "2026-08-21",
+    "exchange_rates_to_pln": {
+      "PLN": 1.0,
+      "EUR": 4.3122,
+      "USD": 3.6839
+    }
+  }
+}

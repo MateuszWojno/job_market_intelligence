@@ -1,383 +1,183 @@
+"""Extract the hiring company and its profile fields from an offer page."""
+
 import json
+import logging
 import re
+from typing import Any
 
+from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.common.by import By
+from selenium.webdriver.remote.webdriver import WebDriver
 
+from .models import CompanyInfo
 from .utils import clean_text, get_text
 
-def extract_company_info(
-    driver,
-    body_text,
-):
-    company = None
+logger = logging.getLogger(__name__)
 
-    title = get_text(
-        driver,
-        [
-            "h1",
-            "[data-testid='job-title']",
-        ],
-    )
+# Normalized labels that NFJ shows near the company name but which are not companies.
+BLOCKED_CANDIDATES = {
+    "junior",
+    "mid",
+    "senior",
+    "expert",
+    "remote",
+    "hybrid",
+    "onsite",
+    "zdalnie",
+    "hybrydowo",
+    "stacjonarnie",
+    "data",
+    "backend",
+    "frontend",
+    "fullstack",
+    "devops",
+    "security",
+    "testing",
+    "zobaczprofilfirmy",
+    "zobaczprofilpracodawcy",
+    "viewcompanyprofile",
+    "companyprofile",
+    "ofirmie",
+    "aboutcompany",
+    "aplikuj",
+    "apply",
+}
+BLOCKED_PREFIXES = (
+    "kategoria",
+    "category",
+    "lokalizacja",
+    "lokalizacje",
+    "location",
+    "oferta ważna do",
+)
+COMPANY_SELECTORS = ["[data-testid='company-name']", "a[href*='/company/']"]
+COMPANY_SECTION_PATTERNS = [
+    r"(?:^|\n)O firmie\s*\n\s*([^\n]+)",
+    (
+        r"(?:^|\n)O firmie\s+(.+?)"
+        r"(?=\s+Utworzona w:|\s+Wielkość firmy:|\s+Siedziba:|\s+Lokalizacje:|\n|\Z)"
+    ),
+]
 
-    def normalize_value(value):
-        if not value:
-            return ""
 
-        value = clean_text(value)
+def _normalize(value: str | None) -> str:
+    """Lower-case and keep only letters and digits, for label comparisons."""
+    if not value:
+        return ""
+    return re.sub(r"[^a-z0-9ąćęłńóśźż]+", "", (clean_text(value) or "").casefold())
 
-        return re.sub(
-            r"[^a-z0-9ąćęłńóśźż]+",
-            "",
-            value.casefold(),
-        )
 
-    normalized_title = normalize_value(
-        title
-    )
+def _is_company_candidate(value: str | None, normalized_title: str) -> bool:
+    """Reject empty values, the job title, UI labels and salary ranges."""
+    if not value:
+        return False
+    value = clean_text(value) or ""
+    normalized = _normalize(value)
+    if not normalized or normalized == normalized_title or normalized in BLOCKED_CANDIDATES:
+        return False
+    if value.casefold().startswith(BLOCKED_PREFIXES):
+        return False
+    return not re.search(r"\d[\d\s.]*\s*[–-]\s*\d", value)
 
-    def valid_company_candidate(value):
-        if not value:
-            return False
 
-        value = clean_text(value)
-        normalized = normalize_value(
-            value
-        )
-
-        if not normalized:
-            return False
-
-        if normalized == normalized_title:
-            return False
-
-        blocked = {
-            "junior",
-            "mid",
-            "senior",
-            "expert",
-            "remote",
-            "hybrid",
-            "onsite",
-            "zdalnie",
-            "hybrydowo",
-            "stacjonarnie",
-            "data",
-            "backend",
-            "frontend",
-            "fullstack",
-            "devops",
-            "security",
-            "testing",
-            "zobaczprofilfirmy",
-            "zobaczprofilpracodawcy",
-            "viewcompanyprofile",
-            "companyprofile",
-            "ofirmie",
-            "aboutcompany",
-            "aplikuj",
-            "apply",
-        }
-
-        if normalized in blocked:
-            return False
-
-        if value.casefold().startswith(
-            (
-                "kategoria",
-                "category",
-                "lokalizacja",
-                "lokalizacje",
-                "location",
-                "oferta ważna do",
-            )
-        ):
-            return False
-
-        if re.search(
-            r"\d[\d\s.]*\s*[–-]\s*\d",
-            value,
-        ):
-            return False
-
-        return True
-
-    # --------------------------------------------------------
-    # 1. CANDIDATES FROM DOM
-    # --------------------------------------------------------
-
-    selectors = [
-        "[data-testid='company-name']",
-        "a[href*='/company/']",
-    ]
-
-    for selector in selectors:
+def _company_from_dom(driver: WebDriver, normalized_title: str) -> str | None:
+    for selector in COMPANY_SELECTORS:
         try:
-            elements = driver.find_elements(
-                By.CSS_SELECTOR,
-                selector,
-            )
+            for element in driver.find_elements(By.CSS_SELECTOR, selector):
+                candidate = clean_text(element.text)
+                if _is_company_candidate(candidate, normalized_title):
+                    return candidate
+        except WebDriverException as error:
+            logger.debug("Company selector %r failed: %s", selector, error)
+    return None
 
-            for element in elements:
-                candidate = clean_text(
-                    element.text
-                )
 
-                if valid_company_candidate(
-                    candidate
-                ):
-                    company = candidate
-                    break
-
-            if company:
-                break
-
-        except Exception:
-            continue
-
-    # --------------------------------------------------------
-    # 2. JSON-LD
-    # --------------------------------------------------------
-
-    def find_hiring_organization_name(obj):
-        if isinstance(obj, dict):
-            organization = obj.get(
-                "hiringOrganization"
-            )
-
-            if isinstance(
-                organization,
-                dict,
-            ):
-                name = organization.get(
-                    "name"
-                )
-
-                if valid_company_candidate(
-                    name
-                ):
-                    return clean_text(
-                        name
-                    )
-
-            for value in obj.values():
-                result = (
-                    find_hiring_organization_name(
-                        value
-                    )
-                )
-
-                if result:
-                    return result
-
-        elif isinstance(obj, list):
-            for item in obj:
-                result = (
-                    find_hiring_organization_name(
-                        item
-                    )
-                )
-
-                if result:
-                    return result
-
-        return None
-
-    if not company:
-        try:
-            scripts = driver.find_elements(
-                By.CSS_SELECTOR,
-                "script[type='application/ld+json']",
-            )
-
-            for script in scripts:
-                raw_json = script.get_attribute(
-                    "innerHTML"
-                )
-
-                if not raw_json:
-                    continue
-
-                try:
-                    data = json.loads(
-                        raw_json
-                    )
-
-                except Exception:
-                    continue
-
-                company = (
-                    find_hiring_organization_name(
-                        data
-                    )
-                )
-
-                if company:
-                    break
-
-        except Exception:
-            pass
-
-    # --------------------------------------------------------
-    # 3. PAGE HEADER
-    # --------------------------------------------------------
-
-    if not company and body_text:
-        lines = [
-            clean_text(line)
-            for line in body_text.splitlines()
-            if clean_text(line)
-        ]
-
-        title_indexes = [
-            index
-            for index, line in enumerate(lines)
-            if normalize_value(line)
-            == normalized_title
-        ]
-
-        for title_index in title_indexes:
-            for candidate in lines[
-                title_index + 1:
-                title_index + 10
-            ]:
-
-                if candidate.casefold().startswith(
-                    (
-                        "kategoria",
-                        "category",
-                    )
-                ):
-                    break
-
-                if valid_company_candidate(
-                    candidate
-                ):
-                    company = candidate
-                    break
-
-            if company:
-                break
-
-    # --------------------------------------------------------
-    # 4. COMPANY SECTION
-    # --------------------------------------------------------
-
-    if not company:
-        patterns = [
-            (
-                r"(?:^|\n)"
-                r"O firmie\s*\n\s*"
-                r"([^\n]+)"
-            ),
-            (
-                r"(?:^|\n)"
-                r"O firmie\s+"
-                r"(.+?)"
-                r"(?=\s+Utworzona w:|"
-                r"\s+Wielkość firmy:|"
-                r"\s+Siedziba:|"
-                r"\s+Lokalizacje:|"
-                r"\n|\Z)"
-            ),
-        ]
-
-        for pattern in patterns:
-            match = re.search(
-                pattern,
-                body_text,
-                re.IGNORECASE,
-            )
-
-            if match:
-                candidate = clean_text(
-                    match.group(1)
-                )
-
-                if valid_company_candidate(
-                    candidate
-                ):
-                    company = candidate
-                    break
-
-    # --------------------------------------------------------
-    # COMPANY SIZE
-    # --------------------------------------------------------
-
-    company_size = None
-
-    match = re.search(
-        r"(?:^|\n)"
-        r"Wielkość firmy:\s*"
-        r"([^\n]+)",
-        body_text,
-        re.IGNORECASE,
-    )
-
-    if match:
-        company_size = clean_text(
-            match.group(1)
-        )
-
-    # --------------------------------------------------------
-    # COMPANY FOUNDED
-    # --------------------------------------------------------
-
-    company_founded = None
-
-    match = re.search(
-        r"(?:^|\n)"
-        r"Utworzona w:\s*"
-        r"(\d{4})",
-        body_text,
-        re.IGNORECASE,
-    )
-
-    if match:
-        company_founded = int(
-            match.group(1)
-        )
-
-    # --------------------------------------------------------
-    # COMPANY LOCATIONS
-    # --------------------------------------------------------
-
-    company_locations = None
-
-    match = re.search(
-        r"(?:^|\n)"
-        r"Lokalizacje:\s*"
-        r"([^\n]+)",
-        body_text,
-        re.IGNORECASE,
-    )
-
-    if match:
-        company_locations = clean_text(
-            match.group(1)
-        )
-
+def _hiring_organization_name(obj: Any, normalized_title: str) -> str | None:
+    """Search JSON-LD recursively for hiringOrganization.name."""
+    if isinstance(obj, dict):
+        organization = obj.get("hiringOrganization")
+        if isinstance(organization, dict):
+            name = organization.get("name")
+            if _is_company_candidate(name, normalized_title):
+                return clean_text(name)
+        children = obj.values()
+    elif isinstance(obj, list):
+        children = obj
     else:
-        match = re.search(
-            r"(?:^|\n)"
-            r"Siedziba:\s*"
-            r"([^\n]+)",
-            body_text,
-            re.IGNORECASE,
-        )
+        return None
+    for child in children:
+        result = _hiring_organization_name(child, normalized_title)
+        if result:
+            return result
+    return None
 
+
+def _company_from_json_ld(driver: WebDriver, normalized_title: str) -> str | None:
+    try:
+        scripts = driver.find_elements(By.CSS_SELECTOR, "script[type='application/ld+json']")
+        for script in scripts:
+            raw_json = script.get_attribute("innerHTML")
+            if not raw_json:
+                continue
+            try:
+                data = json.loads(raw_json)
+            except json.JSONDecodeError as error:
+                logger.debug("Skipping invalid JSON-LD block: %s", error)
+                continue
+            company = _hiring_organization_name(data, normalized_title)
+            if company:
+                return company
+    except WebDriverException as error:
+        logger.debug("JSON-LD scripts unavailable: %s", error)
+    return None
+
+
+def _company_from_header(body_text: str, normalized_title: str) -> str | None:
+    """Take the first valid line shown under the job title, before the category label."""
+    lines = [line for line in (clean_text(raw) for raw in body_text.splitlines()) if line]
+    title_indexes = [i for i, line in enumerate(lines) if _normalize(line) == normalized_title]
+    for title_index in title_indexes:
+        for candidate in lines[title_index + 1 : title_index + 10]:
+            if candidate.casefold().startswith(("kategoria", "category")):
+                break
+            if _is_company_candidate(candidate, normalized_title):
+                return candidate
+    return None
+
+
+def _company_from_section(body_text: str, normalized_title: str) -> str | None:
+    for pattern in COMPANY_SECTION_PATTERNS:
+        match = re.search(pattern, body_text, re.IGNORECASE)
         if match:
-            company_locations = clean_text(
-                match.group(1)
-            )
+            candidate = clean_text(match.group(1))
+            if _is_company_candidate(candidate, normalized_title):
+                return candidate
+    return None
 
+
+def _labelled_value(body_text: str, label: str, value_pattern: str = r"[^\n]+") -> str | None:
+    """Return the value after a 'Label:' line start, e.g. 'Wielkość firmy: 100+'."""
+    match = re.search(rf"(?:^|\n){label}:\s*({value_pattern})", body_text, re.IGNORECASE)
+    return clean_text(match.group(1)) if match else None
+
+
+def extract_company_info(driver: WebDriver, body_text: str) -> CompanyInfo:
+    """Find the company name (DOM, JSON-LD, page header, 'O firmie') and profile fields."""
+    normalized_title = _normalize(get_text(driver, ["h1", "[data-testid='job-title']"]))
+
+    company = _company_from_dom(driver, normalized_title) or _company_from_json_ld(
+        driver, normalized_title
+    )
+    if not company and body_text:
+        company = _company_from_header(body_text, normalized_title)
+    if not company:
+        company = _company_from_section(body_text, normalized_title)
+
+    founded = _labelled_value(body_text, "Utworzona w", r"\d{4}")
     return {
         "company": company,
-        "company_size": company_size,
-        "company_founded": company_founded,
-        "company_locations": company_locations,
+        "company_size": _labelled_value(body_text, "Wielkość firmy"),
+        "company_founded": int(founded) if founded else None,
+        "company_locations": _labelled_value(body_text, "Lokalizacje")
+        or _labelled_value(body_text, "Siedziba"),
     }
-
-
-# ============================================================
-# CATEGORY
-

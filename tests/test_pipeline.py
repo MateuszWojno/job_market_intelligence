@@ -1,4 +1,6 @@
 import pandas as pd
+import pytest
+from selenium.common.exceptions import InvalidSessionIdException, WebDriverException
 
 import nfj.pipeline as module
 from nfj.job_scraper import InvalidJobPageError
@@ -106,3 +108,44 @@ def test_scrape_jobs_stops_after_consecutive_invalid_pages(monkeypatch, tmp_path
     assert calls == ["bad-1", "bad-2"]
     assert len(saved_errors[-1]) == 2
     assert driver.quit_called
+
+
+def test_browser_session_restarts_once_after_lost_session(monkeypatch):
+    drivers = []
+
+    def create_driver(headless):
+        drivers.append(FakeDriver())
+        return drivers[-1]
+
+    def scrape(driver, url, delay):
+        if driver is drivers[0]:
+            raise InvalidSessionIdException("invalid session id")
+        return {"url": url}
+
+    monkeypatch.setattr(module, "create_driver", create_driver)
+    monkeypatch.setattr(module, "scrape_job", scrape)
+    browser = module.BrowserSession()
+
+    assert browser.scrape("job", delay=0) == {"url": "job"}
+    assert len(drivers) == 2
+    assert drivers[0].quit_called
+    assert browser.driver is drivers[1]
+
+
+def test_browser_session_does_not_restart_for_other_driver_errors(monkeypatch):
+    drivers = []
+
+    def create_driver(headless):
+        drivers.append(FakeDriver())
+        return drivers[-1]
+
+    def scrape(driver, url, delay):
+        raise WebDriverException("element not interactable")
+
+    monkeypatch.setattr(module, "create_driver", create_driver)
+    monkeypatch.setattr(module, "scrape_job", scrape)
+    browser = module.BrowserSession()
+
+    with pytest.raises(WebDriverException, match="not interactable"):
+        browser.scrape("job", delay=0)
+    assert len(drivers) == 1
