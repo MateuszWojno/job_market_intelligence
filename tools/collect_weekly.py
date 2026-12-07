@@ -1,6 +1,7 @@
 """Collect new offers, then execute the pandas notebook and update PostgreSQL."""
 
 import argparse
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
@@ -23,6 +24,36 @@ from nfj.urls import collect_job_urls
 import pandas as pd
 
 LOGGER = logging.getLogger(__name__)
+
+# Windows SetThreadExecutionState flags.
+ES_CONTINUOUS = 0x80000000
+ES_SYSTEM_REQUIRED = 0x00000001
+
+
+def _set_execution_state(flags: int) -> int:
+    """Call the Windows API; returns 0 when Windows rejects the request."""
+    import ctypes
+
+    return ctypes.windll.kernel32.SetThreadExecutionState(flags)
+
+
+@contextmanager
+def keep_awake() -> Iterator[None]:
+    """Stop Windows from sleeping while the collection runs.
+
+    A sleeping PC loses the Chrome session (see the 5 December 2026 run). The
+    display may still turn off, and the normal sleep timer returns afterwards,
+    also after an error. On other systems this does nothing.
+    """
+    if sys.platform != "win32":
+        yield
+        return
+    if not _set_execution_state(ES_CONTINUOUS | ES_SYSTEM_REQUIRED):
+        LOGGER.warning("Windows rejected the keep-awake request; the PC may sleep.")
+    try:
+        yield
+    finally:
+        _set_execution_state(ES_CONTINUOUS)
 
 
 @contextmanager
@@ -73,7 +104,7 @@ def run_collection(output_path=OUTPUT_PATH, urls_path=URLS_PATH,
                    artifact_dir=ROOT / "artifacts" / "collection", delay=3.0,
                    prepare=True, headless=True, resume_urls_path=None):
     output_path, urls_path, artifact_dir = map(Path, (output_path, urls_path, artifact_dir))
-    with collection_lock(artifact_dir / "collection.lock"):
+    with collection_lock(artifact_dir / "collection.lock"), keep_awake():
         run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         run_dir = artifact_dir / "runs" / run_id
         run_dir.mkdir(parents=True)

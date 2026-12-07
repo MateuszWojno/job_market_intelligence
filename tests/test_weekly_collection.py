@@ -23,6 +23,8 @@ def record(name):
 class WeeklyCollectionTests(unittest.TestCase):
     def setUp(self):
         self.preparation = patch.object(module, "execute_preparation").start()
+        # Never change the real Windows sleep settings from tests.
+        self.execution_state = patch.object(module, "_set_execution_state", return_value=1).start()
         self.addCleanup(patch.stopall)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -143,3 +145,45 @@ class WeeklyCollectionTests(unittest.TestCase):
         self.assertEqual(self.summary()["preparation_status"], "failed")
         self.assertEqual(self.summary()["status"], "failed")
         self.assertEqual(len(pd.read_csv(self.output)), 1)
+
+    def test_collection_keeps_windows_awake_until_the_end(self):
+        with (
+            patch.object(module.sys, "platform", "win32"),
+            patch.object(module, "collect_job_urls", self.collect(["old"])),
+        ):
+            self.assertEqual(module.run_collection(*self.paths), 0)
+        awake = module.ES_CONTINUOUS | module.ES_SYSTEM_REQUIRED
+        self.assertEqual(
+            [call.args[0] for call in self.execution_state.call_args_list],
+            [awake, module.ES_CONTINUOUS],
+        )
+
+
+class KeepAwakeTests(unittest.TestCase):
+    def test_sleep_is_allowed_again_after_an_error(self):
+        with (
+            patch.object(module.sys, "platform", "win32"),
+            patch.object(module, "_set_execution_state", return_value=1) as state,
+        ):
+            with self.assertRaises(ValueError):
+                with module.keep_awake():
+                    raise ValueError("collection failed")
+        self.assertEqual(state.call_args_list[-1].args[0], module.ES_CONTINUOUS)
+
+    def test_rejected_request_is_logged_and_collection_continues(self):
+        with (
+            patch.object(module.sys, "platform", "win32"),
+            patch.object(module, "_set_execution_state", return_value=0),
+            self.assertLogs(module.LOGGER, level="WARNING"),
+        ):
+            with module.keep_awake():
+                pass
+
+    def test_does_nothing_outside_windows(self):
+        with (
+            patch.object(module.sys, "platform", "linux"),
+            patch.object(module, "_set_execution_state") as state,
+        ):
+            with module.keep_awake():
+                pass
+        state.assert_not_called()
