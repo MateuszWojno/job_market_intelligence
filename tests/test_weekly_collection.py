@@ -158,6 +158,24 @@ class WeeklyCollectionTests(unittest.TestCase):
             [awake, module.ES_CONTINUOUS],
         )
 
+    def test_resume_scrapes_the_saved_list_not_the_shared_url_file(self):
+        resume = self.root / "saved_urls.csv"
+        pd.DataFrame({"url": ["old", "new"]}).to_csv(resume, index=False)
+        # A later URL collection has overwritten the shared file meanwhile.
+        pd.DataFrame({"url": ["other"]}).to_csv(self.urls, index=False)
+
+        def fake_scrape(**kwargs):
+            self.assertEqual(pd.read_csv(kwargs["urls_path"])["url"].tolist(), ["old", "new"])
+            return pd.DataFrame([record("old"), record("new")])
+
+        with (
+            patch.object(module, "collect_job_urls") as collect,
+            patch.object(module, "scrape_jobs", side_effect=fake_scrape),
+        ):
+            self.assertEqual(module.run_collection(*self.paths, resume_urls_path=resume), 0)
+        collect.assert_not_called()
+        self.assertEqual(pd.read_csv(self.output)["job_id"].tolist(), ["old", "new"])
+
 
 class KeepAwakeTests(unittest.TestCase):
     def test_sleep_is_allowed_again_after_an_error(self):

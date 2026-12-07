@@ -137,7 +137,10 @@ def run_collection(output_path=OUTPUT_PATH, urls_path=URLS_PATH,
                 raise ValueError("No URLs collected; refusing to report success.")
             if "url" not in collected or collected["url"].isna().any() or not collected["url"].is_unique:
                 raise ValueError("Saved URL list has missing or duplicate URLs.")
-            atomic_csv(collected, run_dir / "collected_urls.csv")
+            # Scrape from this run's own copy: with --resume-urls the shared URL file
+            # may hold a newer list than the one being resumed.
+            run_urls_path = run_dir / "collected_urls.csv"
+            atomic_csv(collected, run_urls_path)
             if not statistics.empty:
                 atomic_csv(statistics, run_dir / "category_statistics.csv")
             current_urls = set(collected["url"])
@@ -149,7 +152,7 @@ def run_collection(output_path=OUTPUT_PATH, urls_path=URLS_PATH,
                 if output_path.exists():
                     shutil.copy2(output_path, staging)
                 results = scrape_jobs(
-                    urls_path=urls_path, output_path=staging,
+                    urls_path=run_urls_path, output_path=staging,
                     error_path=run_dir / "errors.csv", delay=delay,
                     headless=headless, max_consecutive_page_errors=5,
                 )
