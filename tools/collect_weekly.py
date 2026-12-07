@@ -1,19 +1,19 @@
 """Collect new offers, then execute the pandas notebook and update PostgreSQL."""
 
 import argparse
+import json
+import logging
+import shutil
+import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
-import json
-import logging
 from pathlib import Path
-import shutil
-import sys
 
+import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from run_preparation import execute_preparation
 
@@ -21,7 +21,9 @@ from nfj.config import OUTPUT_PATH, URLS_PATH
 from nfj.pipeline import scrape_jobs
 from nfj.storage import atomic_csv
 from nfj.urls import collect_job_urls
-import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -67,12 +69,14 @@ def collection_lock(path):
         handle.seek(0)
         if sys.platform == "win32":
             import msvcrt
+
             try:
                 msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
             except OSError as error:
                 raise RuntimeError("Another scheduled collection is running.") from error
         else:
             import fcntl
+
             try:
                 fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except OSError as error:
@@ -100,9 +104,15 @@ def validate_records(frame):
     pd.to_datetime(frame["scraped_at"], errors="raise")
 
 
-def run_collection(output_path=OUTPUT_PATH, urls_path=URLS_PATH,
-                   artifact_dir=ROOT / "artifacts" / "collection", delay=3.0,
-                   prepare=True, headless=True, resume_urls_path=None):
+def run_collection(
+    output_path=OUTPUT_PATH,
+    urls_path=URLS_PATH,
+    artifact_dir=ROOT / "artifacts" / "collection",
+    delay=3.0,
+    prepare=True,
+    headless=True,
+    resume_urls_path=None,
+):
     output_path, urls_path, artifact_dir = map(Path, (output_path, urls_path, artifact_dir))
     with collection_lock(artifact_dir / "collection.lock"), keep_awake():
         run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
@@ -111,9 +121,13 @@ def run_collection(output_path=OUTPUT_PATH, urls_path=URLS_PATH,
         file_log = logging.FileHandler(run_dir / "collection.log", encoding="utf-8")
         file_log.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
         logging.getLogger().addHandler(file_log)
-        summary = {"run_id": run_id, "started_at_utc": datetime.now(timezone.utc).isoformat(),
-                   "status": "failed", "output_path": str(output_path),
-                   "preparation_status": "not_started"}
+        summary = {
+            "run_id": run_id,
+            "started_at_utc": datetime.now(timezone.utc).isoformat(),
+            "status": "failed",
+            "output_path": str(output_path),
+            "preparation_status": "not_started",
+        }
         try:
             LOGGER.info("Starting weekly collection; reading the existing raw CSV.")
             existing = pd.read_csv(output_path) if output_path.exists() else pd.DataFrame()
@@ -131,11 +145,15 @@ def run_collection(output_path=OUTPUT_PATH, urls_path=URLS_PATH,
                 statistics = pd.DataFrame()
             else:
                 collected, statistics = collect_job_urls(
-                    output_path=urls_path, delay=delay, headless=headless,
+                    output_path=urls_path, delay=delay, headless=headless
                 )
             if collected.empty:
                 raise ValueError("No URLs collected; refusing to report success.")
-            if "url" not in collected or collected["url"].isna().any() or not collected["url"].is_unique:
+            if (
+                "url" not in collected
+                or collected["url"].isna().any()
+                or not collected["url"].is_unique
+            ):
                 raise ValueError("Saved URL list has missing or duplicate URLs.")
             # Scrape from this run's own copy: with --resume-urls the shared URL file
             # may hold a newer list than the one being resumed.
@@ -152,9 +170,12 @@ def run_collection(output_path=OUTPUT_PATH, urls_path=URLS_PATH,
                 if output_path.exists():
                     shutil.copy2(output_path, staging)
                 results = scrape_jobs(
-                    urls_path=run_urls_path, output_path=staging,
-                    error_path=run_dir / "errors.csv", delay=delay,
-                    headless=headless, max_consecutive_page_errors=5,
+                    urls_path=run_urls_path,
+                    output_path=staging,
+                    error_path=run_dir / "errors.csv",
+                    delay=delay,
+                    headless=headless,
+                    max_consecutive_page_errors=5,
                 )
                 validate_records(results)
                 if not old_urls.issubset(set(results["url"])):
@@ -164,16 +185,21 @@ def run_collection(output_path=OUTPUT_PATH, urls_path=URLS_PATH,
             else:
                 results = existing
             missing = current_urls - set(results["url"])
-            summary.update(records_after=len(results), new_records=len(results) - len(existing),
-                           urls_without_record=len(missing),
-                           status="partial" if missing else "complete")
+            summary.update(
+                records_after=len(results),
+                new_records=len(results) - len(existing),
+                urls_without_record=len(missing),
+                status="partial" if missing else "complete",
+            )
             if prepare and not missing:
                 summary["preparation_status"] = "running"
                 LOGGER.info("Executing pandas preparation notebook and database upsert.")
                 execute_preparation(run_dir, raw_path=output_path)
                 summary["preparation_status"] = "complete"
             else:
-                summary["preparation_status"] = "skipped_partial_collection" if missing else "disabled"
+                summary["preparation_status"] = (
+                    "skipped_partial_collection" if missing else "disabled"
+                )
             LOGGER.info("Collection summary: %s", summary)
             return 2 if missing else 0
         except Exception as error:
@@ -193,19 +219,30 @@ def run_collection(output_path=OUTPUT_PATH, urls_path=URLS_PATH,
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--delay", type=float, default=3.0)
-    parser.add_argument("--headed", action="store_true",
-                        help="Use visible Chrome for collection and job details.")
-    parser.add_argument("--collection-only", action="store_true",
-                        help="Collect raw CSV without cleaning or updating PostgreSQL.")
-    parser.add_argument("--resume-urls", type=Path,
-                        help="Resume missing records from a previously saved collected_urls.csv file.")
+    parser.add_argument(
+        "--headed", action="store_true", help="Use visible Chrome for collection and job details."
+    )
+    parser.add_argument(
+        "--collection-only",
+        action="store_true",
+        help="Collect raw CSV without cleaning or updating PostgreSQL.",
+    )
+    parser.add_argument(
+        "--resume-urls",
+        type=Path,
+        help="Resume missing records from a previously saved collected_urls.csv file.",
+    )
     args = parser.parse_args()
     if args.delay < 3:
         parser.error("Use at least 3 seconds between requests.")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     try:
-        return run_collection(delay=args.delay, prepare=not args.collection_only,
-                              headless=not args.headed, resume_urls_path=args.resume_urls)
+        return run_collection(
+            delay=args.delay,
+            prepare=not args.collection_only,
+            headless=not args.headed,
+            resume_urls_path=args.resume_urls,
+        )
     except RuntimeError as error:
         LOGGER.error("%s", error)
         return 3

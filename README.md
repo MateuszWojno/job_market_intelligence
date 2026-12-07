@@ -368,8 +368,8 @@ The code uses type hints and Pydantic validation and is formatted and linted
 with [ruff](https://docs.astral.sh/ruff/) (settings in `pyproject.toml`):
 
 ```bash
-ruff format src tests
-ruff check src tests
+ruff format src tests tools
+ruff check src tests tools
 ```
 
 ## 🧹 Data-quality approach
