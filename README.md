@@ -240,7 +240,9 @@ job_market_intelligence/
 ├── data/                    # generated locally, excluded from Git
 ├── compose.yaml             # PostgreSQL in Docker
 ├── pyproject.toml           # ruff and pytest settings
-└── requirements.txt
+├── requirements.txt
+├── .env.example             # template for the local .env file
+└── LICENSE
 ```
 
 `parsers.py` and `scraper.py` are small compatibility facades preserving the
@@ -275,10 +277,12 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-Start PostgreSQL (requires Docker). Set `POSTGRES_PASSWORD` in a local `.env`
-file first:
+Start PostgreSQL (requires Docker). First copy
+[`.env.example`](.env.example) to `.env` and set your own `POSTGRES_PASSWORD`;
+`.env` is excluded from Git:
 
 ```bash
+cp .env.example .env
 docker compose up -d
 ```
 
@@ -402,6 +406,11 @@ ruff check src tests
 - Salary-transparency classification using all collected offers.
 - Automated test execution with GitHub Actions.
 - Loading data into PostgreSQL directly from `src/` instead of the notebook.
+
+## 📄 License
+
+The code is released under the [MIT License](LICENSE). Collected job offer data
+is not part of the repository.
 
 ## 👤 Author
 

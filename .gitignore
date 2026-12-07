@@ -207,3 +207,7 @@ artifacts/modeling/
 
 # Scheduled collection logs, backup and staging files
 artifacts/collection/
+
+# Local outputs and reports
+output/
+reports/
