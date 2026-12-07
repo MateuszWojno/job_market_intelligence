@@ -1,13 +1,7 @@
 import pandas as pd
 import pytest
 
-from nfj.storage import (
-    atomic_csv,
-    load_existing_results,
-    load_urls,
-    save_errors,
-    save_results,
-)
+from nfj.storage import atomic_csv, load_existing_results, load_urls, save_errors, save_results
 
 
 def test_load_urls_cleans_missing_whitespace_and_duplicates(tmp_path):
@@ -58,9 +52,7 @@ def test_save_errors_writes_only_nonempty_collection(tmp_path):
     assert not path.exists()
 
     save_errors([{"url": "a", "error": "failure"}], path)
-    assert pd.read_csv(path).to_dict("records") == [
-        {"url": "a", "error": "failure"}
-    ]
+    assert pd.read_csv(path).to_dict("records") == [{"url": "a", "error": "failure"}]
 
 
 def test_atomic_csv_creates_missing_folders_and_leaves_no_temporary_file(tmp_path):

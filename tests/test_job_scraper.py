@@ -17,8 +17,7 @@ class FakeDriver:
 
 
 @pytest.mark.parametrize(
-    "text",
-    ["Oferta pracy wygasła", "503 Service Unavailable", "Verify you are human"],
+    "text", ["Oferta pracy wygasła", "503 Service Unavailable", "Verify you are human"]
 )
 def test_validate_job_page_rejects_invalid_pages(text):
     with pytest.raises(InvalidJobPageError):
@@ -46,10 +45,16 @@ def test_scrape_job_builds_complete_record(monkeypatch):
     monkeypatch.setattr(module, "parse_experience", fake_experience)
     monkeypatch.setattr(module, "parse_workplace", lambda text: "Remote")
     monkeypatch.setattr(module, "extract_job_locations", lambda text, url: "Warszawa")
-    monkeypatch.setattr(module, "extract_company_info", lambda driver, text: {
-        "company": "ACME", "company_size": "100+",
-        "company_founded": 2010, "company_locations": "Warszawa",
-    })
+    monkeypatch.setattr(
+        module,
+        "extract_company_info",
+        lambda driver, text: {
+            "company": "ACME",
+            "company_size": "100+",
+            "company_founded": 2010,
+            "company_locations": "Warszawa",
+        },
+    )
     monkeypatch.setattr(module, "parse_salary", lambda text: (100, 150, "PLN", "hour"))
     monkeypatch.setattr(module, "extract_contract_type", lambda text: "B2B")
     monkeypatch.setattr(module, "extract_required_skills", lambda text: "Python SQL")

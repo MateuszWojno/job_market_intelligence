@@ -41,7 +41,4 @@ def test_parse_experience_returns_empty_result_without_match(text):
 
 
 def test_parse_experience_returns_level_and_years_together():
-    assert parse_experience("Senior role requiring 5+ years") == (
-        "Senior",
-        5,
-    )
+    assert parse_experience("Senior role requiring 5+ years") == ("Senior", 5)

@@ -40,9 +40,7 @@ def configure_pipeline(monkeypatch, urls, existing=None):
 
 def test_scrape_jobs_skips_existing_urls_and_saves_checkpoint(monkeypatch, tmp_path):
     existing = [{"url": "old", "title": "Existing"}]
-    driver, saved_results, saved_errors = configure_pipeline(
-        monkeypatch, ["old", "new"], existing
-    )
+    driver, saved_results, saved_errors = configure_pipeline(monkeypatch, ["old", "new"], existing)
     calls = []
 
     def scrape(driver, url, delay):

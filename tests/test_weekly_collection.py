@@ -1,8 +1,8 @@
 import importlib.util
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import pandas as pd
@@ -40,14 +40,18 @@ class WeeklyCollectionTests(unittest.TestCase):
             frame = pd.DataFrame({"url": urls})
             frame.to_csv(kwargs["output_path"], index=False)
             return frame, pd.DataFrame({"category": ["data"]})
+
         return fake
 
     def summary(self):
         return json.loads(next(self.artifacts.glob("runs/*/summary.json")).read_text())
 
     def test_success_preserves_old_and_adds_new(self):
-        with patch.object(module, "collect_job_urls", self.collect(["old", "new"])), patch.object(
-            module, "scrape_jobs", return_value=pd.DataFrame([record("old"), record("new")])
+        with (
+            patch.object(module, "collect_job_urls", self.collect(["old", "new"])),
+            patch.object(
+                module, "scrape_jobs", return_value=pd.DataFrame([record("old"), record("new")])
+            ),
         ):
             self.assertEqual(module.run_collection(*self.paths), 0)
         self.assertEqual(pd.read_csv(self.output)["job_id"].tolist(), ["old", "new"])
@@ -56,8 +60,11 @@ class WeeklyCollectionTests(unittest.TestCase):
         self.preparation.assert_called_once()
 
     def test_partial_run_reports_missing_urls(self):
-        with patch.object(module, "collect_job_urls", self.collect(["old", "new", "failed"])), patch.object(
-            module, "scrape_jobs", return_value=pd.DataFrame([record("old"), record("new")])
+        with (
+            patch.object(module, "collect_job_urls", self.collect(["old", "new", "failed"])),
+            patch.object(
+                module, "scrape_jobs", return_value=pd.DataFrame([record("old"), record("new")])
+            ),
         ):
             self.assertEqual(module.run_collection(*self.paths), 2)
         self.assertEqual(self.summary()["status"], "partial")
@@ -66,31 +73,44 @@ class WeeklyCollectionTests(unittest.TestCase):
 
     def test_invalid_results_leave_original_unchanged(self):
         original = self.output.read_bytes()
-        with patch.object(module, "collect_job_urls", self.collect(["old", "new"])), patch.object(
-            module, "scrape_jobs", return_value=pd.DataFrame([record("old"), record("old")])
+        with (
+            patch.object(module, "collect_job_urls", self.collect(["old", "new"])),
+            patch.object(
+                module, "scrape_jobs", return_value=pd.DataFrame([record("old"), record("old")])
+            ),
         ):
             self.assertEqual(module.run_collection(*self.paths), 1)
         self.assertEqual(self.output.read_bytes(), original)
         self.assertEqual(self.summary()["status"], "failed")
 
     def test_no_new_urls_skips_details(self):
-        with patch.object(module, "collect_job_urls", self.collect(["old"])), patch.object(module, "scrape_jobs") as scrape:
+        with (
+            patch.object(module, "collect_job_urls", self.collect(["old"])),
+            patch.object(module, "scrape_jobs") as scrape,
+        ):
             self.assertEqual(module.run_collection(*self.paths), 0)
             scrape.assert_not_called()
         self.assertEqual(self.summary()["new_records"], 0)
 
     def test_collection_failure_leaves_original_unchanged(self):
         original = self.output.read_bytes()
-        with patch.object(module, "collect_job_urls", side_effect=RuntimeError("Network unavailable")):
+        with patch.object(
+            module, "collect_job_urls", side_effect=RuntimeError("Network unavailable")
+        ):
             self.assertEqual(module.run_collection(*self.paths), 1)
         self.assertEqual(self.output.read_bytes(), original)
 
     def test_visible_browser_used_for_listing_and_details(self):
-        with patch.object(module, "collect_job_urls", return_value=(
-            pd.DataFrame({"url": ["old", "new"]}), pd.DataFrame()
-        )) as collect, patch.object(module, "scrape_jobs", return_value=
-            pd.DataFrame([record("old"), record("new")])
-        ) as scrape:
+        with (
+            patch.object(
+                module,
+                "collect_job_urls",
+                return_value=(pd.DataFrame({"url": ["old", "new"]}), pd.DataFrame()),
+            ) as collect,
+            patch.object(
+                module, "scrape_jobs", return_value=pd.DataFrame([record("old"), record("new")])
+            ) as scrape,
+        ):
             self.assertEqual(module.run_collection(*self.paths, headless=False), 0)
         self.assertFalse(collect.call_args.kwargs["headless"])
         self.assertFalse(scrape.call_args.kwargs["headless"])

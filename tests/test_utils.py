@@ -70,19 +70,13 @@ def test_get_text_returns_first_non_empty_value():
         }
     )
 
-    assert get_text(driver, ["h1", "[data-testid='job-title']"]) == (
-        "Data Engineer"
-    )
+    assert get_text(driver, ["h1", "[data-testid='job-title']"]) == ("Data Engineer")
 
 
 def test_get_all_text_collects_clean_values():
     driver = FakeDriver(
         elements_by_selector={
-            ".skill": [
-                FakeElement(" Python "),
-                FakeElement(""),
-                FakeElement(" SQL "),
-            ]
+            ".skill": [FakeElement(" Python "), FakeElement(""), FakeElement(" SQL ")]
         }
     )
 
@@ -96,10 +90,7 @@ def test_get_all_text_collects_clean_values():
             "https://nofluffjobs.com/pl/job/data-engineer-company-warszawa",
             "data-engineer-company-warszawa",
         ),
-        (
-            "https://nofluffjobs.com/pl/job/python-developer/",
-            "python-developer",
-        ),
+        ("https://nofluffjobs.com/pl/job/python-developer/", "python-developer"),
         (None, None),
     ],
 )

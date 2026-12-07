@@ -21,14 +21,15 @@ class FakeDriver:
 
 
 def test_extract_company_info_from_dom():
-    driver = FakeDriver({
-        "h1": [FakeElement("Data Engineer")],
-        "[data-testid='company-name']": [FakeElement("Example Tech")],
-    })
+    driver = FakeDriver(
+        {
+            "h1": [FakeElement("Data Engineer")],
+            "[data-testid='company-name']": [FakeElement("Example Tech")],
+        }
+    )
 
     result = extract_company_info(
-        driver,
-        "Wielkość firmy: 250 - 499\nUtworzona w: 2012\nLokalizacje: Warszawa, Kraków",
+        driver, "Wielkość firmy: 250 - 499\nUtworzona w: 2012\nLokalizacje: Warszawa, Kraków"
     )
 
     assert result == {
@@ -41,12 +42,12 @@ def test_extract_company_info_from_dom():
 
 def test_extract_company_info_falls_back_to_json_ld():
     data = {"hiringOrganization": {"name": "JSON Company"}}
-    driver = FakeDriver({
-        "h1": [FakeElement("Python Developer")],
-        "script[type='application/ld+json']": [
-            FakeElement(inner_html=json.dumps(data))
-        ],
-    })
+    driver = FakeDriver(
+        {
+            "h1": [FakeElement("Python Developer")],
+            "script[type='application/ld+json']": [FakeElement(inner_html=json.dumps(data))],
+        }
+    )
 
     result = extract_company_info(driver, "Offer body")
 
@@ -61,10 +62,12 @@ def test_extract_company_info_falls_back_to_page_header():
 
 
 def test_extract_company_info_rejects_profile_label_and_uses_company_section():
-    driver = FakeDriver({
-        "h1": [FakeElement("Data Analyst")],
-        "[data-testid='company-name']": [FakeElement("Zobacz profil firmy")],
-    })
+    driver = FakeDriver(
+        {
+            "h1": [FakeElement("Data Analyst")],
+            "[data-testid='company-name']": [FakeElement("Zobacz profil firmy")],
+        }
+    )
     body = "O firmie\nActual Company\nSiedziba: Gdańsk"
 
     result = extract_company_info(driver, body)
@@ -74,9 +77,11 @@ def test_extract_company_info_rejects_profile_label_and_uses_company_section():
 
 
 def test_extract_company_info_handles_invalid_json_ld():
-    driver = FakeDriver({
-        "h1": [FakeElement("Developer")],
-        "script[type='application/ld+json']": [FakeElement(inner_html="{")],
-    })
+    driver = FakeDriver(
+        {
+            "h1": [FakeElement("Developer")],
+            "script[type='application/ld+json']": [FakeElement(inner_html="{")],
+        }
+    )
 
     assert extract_company_info(driver, "Plain body")["company"] is None

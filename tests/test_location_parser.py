@@ -22,10 +22,7 @@ def test_extract_job_locations_from_offer_text(text, expected):
         ("https://nofluffjobs.com/pl/job/data-engineer-warsaw", "Warszawa"),
         ("https://nofluffjobs.com/pl/job/python-developer-cracow", "Kraków"),
         ("https://nofluffjobs.com/pl/job/devops-gdansk-1", "Gdańsk"),
-        (
-            "https://nofluffjobs.com/pl/job/backend-gorzow-wielkopolski",
-            "Gorzów Wielkopolski",
-        ),
+        ("https://nofluffjobs.com/pl/job/backend-gorzow-wielkopolski", "Gorzów Wielkopolski"),
     ],
 )
 def test_extract_job_locations_from_url_fallback(url, expected):
@@ -34,16 +31,14 @@ def test_extract_job_locations_from_url_fallback(url, expected):
 
 def test_extract_job_locations_prefers_text_over_url():
     result = extract_job_locations(
-        "Lokalizacja: Łódź",
-        url="https://nofluffjobs.com/pl/job/developer-warszawa",
+        "Lokalizacja: Łódź", url="https://nofluffjobs.com/pl/job/developer-warszawa"
     )
 
     assert result == "Łódź"
 
 
 @pytest.mark.parametrize(
-    ("text", "url"),
-    [(None, None), ("", "https://nofluffjobs.com/pl/job/remote-role")],
+    ("text", "url"), [(None, None), ("", "https://nofluffjobs.com/pl/job/remote-role")]
 )
 def test_extract_job_locations_returns_none_without_city(text, url):
     assert extract_job_locations(text, url=url) is None
