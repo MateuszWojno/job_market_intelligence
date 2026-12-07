@@ -71,7 +71,7 @@ def validate_records(frame):
 
 def run_collection(output_path=OUTPUT_PATH, urls_path=URLS_PATH,
                    artifact_dir=ROOT / "artifacts" / "collection", delay=3.0,
-                   prepare=True, headless=True):
+                   prepare=True, headless=True, resume_urls_path=None):
     output_path, urls_path, artifact_dir = map(Path, (output_path, urls_path, artifact_dir))
     with collection_lock(artifact_dir / "collection.lock"):
         run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
@@ -84,6 +84,7 @@ def run_collection(output_path=OUTPUT_PATH, urls_path=URLS_PATH,
                    "status": "failed", "output_path": str(output_path),
                    "preparation_status": "not_started"}
         try:
+            LOGGER.info("Starting weekly collection; reading the existing raw CSV.")
             existing = pd.read_csv(output_path) if output_path.exists() else pd.DataFrame()
             if output_path.exists():
                 validate_records(existing)
@@ -92,13 +93,22 @@ def run_collection(output_path=OUTPUT_PATH, urls_path=URLS_PATH,
             old_urls = set(existing["url"]) if not existing.empty else set()
             summary["records_before"] = len(existing)
 
-            collected, statistics = collect_job_urls(
-                output_path=urls_path, delay=delay, headless=headless,
-            )
+            if resume_urls_path:
+                resume_urls_path = Path(resume_urls_path)
+                LOGGER.info("Resuming collection from saved URLs: %s", resume_urls_path)
+                collected = pd.read_csv(resume_urls_path)
+                statistics = pd.DataFrame()
+            else:
+                collected, statistics = collect_job_urls(
+                    output_path=urls_path, delay=delay, headless=headless,
+                )
             if collected.empty:
                 raise ValueError("No URLs collected; refusing to report success.")
+            if "url" not in collected or collected["url"].isna().any() or not collected["url"].is_unique:
+                raise ValueError("Saved URL list has missing or duplicate URLs.")
             atomic_csv(collected, run_dir / "collected_urls.csv")
-            atomic_csv(statistics, run_dir / "category_statistics.csv")
+            if not statistics.empty:
+                atomic_csv(statistics, run_dir / "category_statistics.csv")
             current_urls = set(collected["url"])
             summary["collected_urls"] = len(current_urls)
             summary["new_candidates"] = len(current_urls - old_urls)
@@ -153,13 +163,15 @@ def main():
                         help="Use visible Chrome for collection and job details.")
     parser.add_argument("--collection-only", action="store_true",
                         help="Collect raw CSV without cleaning or updating PostgreSQL.")
+    parser.add_argument("--resume-urls", type=Path,
+                        help="Resume missing records from a previously saved collected_urls.csv file.")
     args = parser.parse_args()
     if args.delay < 3:
         parser.error("Use at least 3 seconds between requests.")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     try:
         return run_collection(delay=args.delay, prepare=not args.collection_only,
-                              headless=not args.headed)
+                              headless=not args.headed, resume_urls_path=args.resume_urls)
     except RuntimeError as error:
         LOGGER.error("%s", error)
         return 3
