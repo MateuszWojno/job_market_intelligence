@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/Power%20BI-Dashboard-F2C811?logo=powerbi&logoColor=black" alt="Power BI">
   <img src="https://img.shields.io/badge/scikit--learn-Machine%20Learning-F7931E?logo=scikitlearn&logoColor=white" alt="scikit-learn">
   <img src="https://img.shields.io/badge/XGBoost-Salary%20Prediction-EB5B2D" alt="XGBoost">
-  <img src="https://img.shields.io/badge/tests-177%20passed-2EA44F?logo=pytest&logoColor=white" alt="177 tests passed">
+  <a href="https://github.com/MateuszWojno/job_market_intelligence/actions/workflows/tests.yml"><img src="https://github.com/MateuszWojno/job_market_intelligence/actions/workflows/tests.yml/badge.svg?branch=main" alt="tests"></a>
 </p>
 
 End-to-end analysis of the Polish IT job market based on offers collected from
@@ -319,17 +319,15 @@ Get-ScheduledTaskInfo -TaskName 'JobMarketIntelligence-WeeklyCollection'
 
 ## ✅ Tests and code quality
 
-All tests run locally and do not access the job portal:
+All 177 tests run without network access or a database:
 
 ```bash
 pytest -q
 ```
 
-Current result:
-
-```text
-177 passed
-```
+GitHub Actions runs ruff and the full test suite on every push and pull
+request ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)); the
+badge at the top shows the latest result on `main`.
 
 The suite covers the parsers, the Pydantic offer schema, the cleaning steps,
 storage, refresh operations, browser restarts, weekly collection and pipeline
