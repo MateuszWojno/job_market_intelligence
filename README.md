@@ -100,6 +100,33 @@ The snapshot was collected between **24 and 26 August 2026**. Detailed
 definitions, denominators and caveats are available in
 [`eda_august_2026.ipynb`](notebooks/eda_august_2026.ipynb).
 
+## 📈 Power BI report
+
+The Power BI report reads the cleaned offers from PostgreSQL and covers all
+collections since August 2026. Every page can be filtered by collection date,
+category, experience level and work arrangement.
+
+**Job market overview:** number of offers and companies, median salary,
+salary coverage, and offers by experience level, work arrangement, category
+and company.
+
+![Job market overview](assets/powerbi/screenshots/overview.png)
+
+**Salary analysis:** median, 25th and 75th percentile of the monthly salary
+midpoint, the salary distribution, and salaries by experience level, category
+and contract type.
+
+![Salary analysis](assets/powerbi/screenshots/salaries.png)
+
+**Skills and technologies:** the most required skills, how often each skill
+appears at every experience level, and skill demand compared with the median
+salary.
+
+![Skills and technologies](assets/powerbi/screenshots/skills.png)
+
+The report file is [`powerbi/Job Market Intelligence.pbix`](powerbi/Job%20Market%20Intelligence.pbix).
+Screenshots show data collected between 24 August and 7 December 2026.
+
 ## 🤖 Machine learning
 
 ### Objective
@@ -208,7 +235,7 @@ job_market_intelligence/
 │   └── create_jobs_table.sql        # PostgreSQL tables and view
 ├── config/                  # categories, aliases, exchange rates, skills
 ├── powerbi/                 # Power BI report
-├── assets/powerbi/          # icons used in the report
+├── assets/powerbi/          # report icons and screenshots
 ├── tests/
 ├── data/                    # generated locally, excluded from Git
 ├── compose.yaml             # PostgreSQL in Docker
