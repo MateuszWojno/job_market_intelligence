@@ -148,7 +148,7 @@ class WeeklyCollectionTests(unittest.TestCase):
 
     def test_collection_keeps_windows_awake_until_the_end(self):
         with (
-            patch.object(module.sys, "platform", "win32"),
+            patch.object(module, "_on_windows", return_value=True),
             patch.object(module, "collect_job_urls", self.collect(["old"])),
         ):
             self.assertEqual(module.run_collection(*self.paths), 0)
@@ -180,7 +180,7 @@ class WeeklyCollectionTests(unittest.TestCase):
 class KeepAwakeTests(unittest.TestCase):
     def test_sleep_is_allowed_again_after_an_error(self):
         with (
-            patch.object(module.sys, "platform", "win32"),
+            patch.object(module, "_on_windows", return_value=True),
             patch.object(module, "_set_execution_state", return_value=1) as state,
         ):
             with self.assertRaises(ValueError):
@@ -190,7 +190,7 @@ class KeepAwakeTests(unittest.TestCase):
 
     def test_rejected_request_is_logged_and_collection_continues(self):
         with (
-            patch.object(module.sys, "platform", "win32"),
+            patch.object(module, "_on_windows", return_value=True),
             patch.object(module, "_set_execution_state", return_value=0),
             self.assertLogs(module.LOGGER, level="WARNING"),
         ):
@@ -199,7 +199,7 @@ class KeepAwakeTests(unittest.TestCase):
 
     def test_does_nothing_outside_windows(self):
         with (
-            patch.object(module.sys, "platform", "linux"),
+            patch.object(module, "_on_windows", return_value=False),
             patch.object(module, "_set_execution_state") as state,
         ):
             with module.keep_awake():

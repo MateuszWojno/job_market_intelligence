@@ -32,6 +32,11 @@ ES_CONTINUOUS = 0x80000000
 ES_SYSTEM_REQUIRED = 0x00000001
 
 
+def _on_windows() -> bool:
+    """Separate check so tests can simulate Windows for keep_awake only."""
+    return sys.platform == "win32"
+
+
 def _set_execution_state(flags: int) -> int:
     """Call the Windows API; returns 0 when Windows rejects the request."""
     import ctypes
@@ -47,7 +52,7 @@ def keep_awake() -> Iterator[None]:
     display may still turn off, and the normal sleep timer returns afterwards,
     also after an error. On other systems this does nothing.
     """
-    if sys.platform != "win32":
+    if not _on_windows():
         yield
         return
     if not _set_execution_state(ES_CONTINUOUS | ES_SYSTEM_REQUIRED):
