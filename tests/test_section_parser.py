@@ -9,7 +9,6 @@ from nfj.parsers import (
     extract_valid_until,
 )
 
-
 OFFER_TEXT = """
 Obowiązkowe
 Python
@@ -39,15 +38,11 @@ def test_extract_nice_to_have_stops_at_requirements():
 
 
 def test_extract_requirements_stops_at_offer_description():
-    assert extract_requirements(OFFER_TEXT) == (
-        "Minimum 3 lata doświadczenia."
-    )
+    assert extract_requirements(OFFER_TEXT) == ("Minimum 3 lata doświadczenia.")
 
 
 def test_extract_offer_description_stops_at_responsibilities():
-    assert extract_offer_description(OFFER_TEXT) == (
-        "Projekt dla sektora finansowego."
-    )
+    assert extract_offer_description(OFFER_TEXT) == ("Projekt dla sektora finansowego.")
 
 
 def test_extract_responsibilities_stops_at_offer_details():
@@ -97,9 +92,7 @@ O firmie
 Example Company
 """
 
-    assert extract_offer_details(text) == (
-        "Start: ASAP\nLokalizacja: Warszawa"
-    )
+    assert extract_offer_details(text) == ("Start: ASAP\nLokalizacja: Warszawa")
 
 
 def test_extract_offer_details_returns_original_text_without_heading():
@@ -109,9 +102,7 @@ def test_extract_offer_details_returns_original_text_without_heading():
 
 
 def test_extract_valid_until():
-    assert extract_valid_until("Oferta ważna do: 31.12.2026") == (
-        "31.12.2026"
-    )
+    assert extract_valid_until("Oferta ważna do: 31.12.2026") == ("31.12.2026")
 
 
 def test_extract_valid_until_returns_none_without_date():

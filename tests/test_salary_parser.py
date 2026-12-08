@@ -6,30 +6,12 @@ from nfj.parsers import parse_salary, parse_salary_options
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        (
-            "130–150 PLN netto (+ VAT) / h B2B",
-            (130, 150, "PLN", "hour"),
-        ),
-        (
-            "800 - 1 000 PLN brutto / day",
-            (800, 1000, "PLN", "day"),
-        ),
-        (
-            "10 000–13 000 PLN brutto miesięcznie",
-            (10000, 13000, "PLN", "month"),
-        ),
-        (
-            "288 000 - 384 000 PLN brutto rocznie (UoP)",
-            (288000, 384000, "PLN", "year"),
-        ),
-        (
-            "4 000–5 000 EUR per month",
-            (4000, 5000, "EUR", "month"),
-        ),
-        (
-            "90 000 - 110 000 USD annually",
-            (90000, 110000, "USD", "year"),
-        ),
+        ("130–150 PLN netto (+ VAT) / h B2B", (130, 150, "PLN", "hour")),
+        ("800 - 1 000 PLN brutto / day", (800, 1000, "PLN", "day")),
+        ("10 000–13 000 PLN brutto miesięcznie", (10000, 13000, "PLN", "month")),
+        ("288 000 - 384 000 PLN brutto rocznie (UoP)", (288000, 384000, "PLN", "year")),
+        ("4 000–5 000 EUR per month", (4000, 5000, "EUR", "month")),
+        ("90 000 - 110 000 USD annually", (90000, 110000, "USD", "year")),
     ],
 )
 def test_parse_salary_supported_formats(text, expected):
@@ -54,19 +36,13 @@ def test_parse_salary_ignores_values_after_salary_section_end_marker():
 
 
 def test_parse_salary_selects_first_complete_option():
-    text = (
-        "B2B 130–150 PLN / h\n"
-        "UoP 20 000–25 000 PLN miesięcznie"
-    )
+    text = "B2B 130–150 PLN / h\nUoP 20 000–25 000 PLN miesięcznie"
 
     assert parse_salary(text) == (130, 150, "PLN", "hour")
 
 
 def test_parse_salary_options_preserves_contract_types():
-    text = (
-        "B2B 130–150 PLN / h\n"
-        "UoP 20 000–25 000 PLN miesięcznie"
-    )
+    text = "B2B 130–150 PLN / h\nUoP 20 000–25 000 PLN miesięcznie"
 
     options = parse_salary_options(text)
 

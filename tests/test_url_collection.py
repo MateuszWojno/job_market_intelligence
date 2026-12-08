@@ -25,7 +25,9 @@ class UrlCollectionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "urls.csv"
             with patch("nfj.urls.create_driver", return_value=driver), patch("nfj.urls.time.sleep"):
-                urls, _ = collect_job_urls(categories=["data"], output_path=output, max_pages_per_category=2)
+                urls, _ = collect_job_urls(
+                    categories=["data"], output_path=output, max_pages_per_category=2
+                )
             self.assertEqual(urls["url"].tolist(), ["https://nofluffjobs.com/pl/job/analyst"])
             self.assertNotIn("recruiter", output.read_text(encoding="utf-8-sig"))
 
@@ -36,8 +38,10 @@ class UrlCollectionTests(unittest.TestCase):
             output = Path(directory) / "urls.csv"
             original = b"url\nhttps://example.com/job/old\n"
             output.write_bytes(original)
-            with patch("nfj.urls.create_driver", return_value=driver) as create, \
-                    patch("nfj.urls.time.sleep"):
+            with (
+                patch("nfj.urls.create_driver", return_value=driver) as create,
+                patch("nfj.urls.time.sleep"),
+            ):
                 with self.assertRaisesRegex(RuntimeError, "403 Request blocked"):
                     collect_job_urls(categories=["it"], output_path=output)
             self.assertEqual(output.read_bytes(), original)

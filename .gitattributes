@@ -1,0 +1,3 @@
+# Notebooks are mostly chart images; count them as documentation so GitHub
+# reports the repository language from the Python source code.
+*.ipynb linguist-documentation

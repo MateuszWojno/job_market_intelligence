@@ -26,22 +26,43 @@ def configure_refresh(monkeypatch, records):
 
 def test_refresh_missing_salary_periods_updates_only_eligible_records(monkeypatch, tmp_path):
     records = [
-        {"url": "eligible", "salary_min": 100, "salary_max": 150, "salary_currency": "PLN", "salary_period": None},
-        {"url": "no-salary", "salary_min": None, "salary_max": None, "salary_currency": None, "salary_period": None},
-        {"url": "complete", "salary_min": 10000, "salary_max": 15000, "salary_currency": "PLN", "salary_period": "month"},
+        {
+            "url": "eligible",
+            "salary_min": 100,
+            "salary_max": 150,
+            "salary_currency": "PLN",
+            "salary_period": None,
+        },
+        {
+            "url": "no-salary",
+            "salary_min": None,
+            "salary_max": None,
+            "salary_currency": None,
+            "salary_period": None,
+        },
+        {
+            "url": "complete",
+            "salary_min": 10000,
+            "salary_max": 15000,
+            "salary_currency": "PLN",
+            "salary_period": "month",
+        },
     ]
     driver, errors = configure_refresh(monkeypatch, records)
     calls = []
 
     def scrape(driver, url, delay):
         calls.append(url)
-        return {"salary_min": 100, "salary_max": 150, "salary_currency": "PLN", "salary_period": "hour"}
+        return {
+            "salary_min": 100,
+            "salary_max": 150,
+            "salary_currency": "PLN",
+            "salary_period": "hour",
+        }
 
     monkeypatch.setattr(browser_module, "scrape_job", scrape)
     result = module.refresh_missing_salary_periods(
-        output_path=tmp_path / "jobs.csv",
-        error_path=tmp_path / "errors.csv",
-        delay=0,
+        output_path=tmp_path / "jobs.csv", error_path=tmp_path / "errors.csv", delay=0
     )
 
     assert calls == ["eligible"]
@@ -51,7 +72,15 @@ def test_refresh_missing_salary_periods_updates_only_eligible_records(monkeypatc
 
 
 def test_refresh_missing_salary_periods_keeps_unresolved_value(monkeypatch, tmp_path):
-    records = [{"url": "a", "salary_min": 100, "salary_max": 150, "salary_currency": "PLN", "salary_period": None}]
+    records = [
+        {
+            "url": "a",
+            "salary_min": 100,
+            "salary_max": 150,
+            "salary_currency": "PLN",
+            "salary_period": None,
+        }
+    ]
     driver, errors = configure_refresh(monkeypatch, records)
     monkeypatch.setattr(browser_module, "scrape_job", lambda **kwargs: {"salary_period": None})
 
