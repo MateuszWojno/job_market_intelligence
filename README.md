@@ -270,11 +270,13 @@ Activate the environment:
 source .venv/bin/activate
 ```
 
-Install dependencies:
+Install dependencies and the project itself in editable mode, so `import nfj`
+works in notebooks, scripts and tests:
 
 ```bash
 python -m pip install --upgrade pip
 pip install -r requirements.txt
+pip install -e .
 ```
 
 Start PostgreSQL (requires Docker). First copy
