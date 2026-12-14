@@ -29,14 +29,6 @@ CONTRACT_LABELS = {
     "Umowa o dzieło": "Contract for specific work",
 }
 
-OFFER_SKILLS_DDL = """
-    CREATE TABLE IF NOT EXISTS public.offer_skills (
-        job_id text NOT NULL REFERENCES public.job_offers(job_id) ON DELETE CASCADE,
-        skill text NOT NULL,
-        PRIMARY KEY (job_id, skill)
-    )
-"""
-
 
 class LoadResult(BaseModel):
     """Summary of one save, returned instead of printed."""
@@ -140,7 +132,6 @@ def _refresh_offer_skills(connection: Connection, skills: Sequence[str]) -> int:
         text("SELECT job_id, required_skills FROM public.job_offers"), connection
     )
     pairs = match_offer_skills(offers, skills)
-    connection.execute(text(OFFER_SKILLS_DDL))
     connection.execute(text("LOCK TABLE public.offer_skills IN SHARE ROW EXCLUSIVE MODE"))
     connection.execute(text("DELETE FROM public.offer_skills"))
     pairs.to_sql(
