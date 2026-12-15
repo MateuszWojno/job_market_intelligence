@@ -76,3 +76,10 @@ CREATE TABLE IF NOT EXISTS public.offer_contract_types (
     contract_type text NOT NULL,
     PRIMARY KEY (job_id, contract_type)
 );
+
+-- Tracked skills (config/skill_candidates.txt) found in each offer's required skills.
+CREATE TABLE IF NOT EXISTS public.offer_skills (
+    job_id text NOT NULL REFERENCES public.job_offers(job_id) ON DELETE CASCADE,
+    skill text NOT NULL,
+    PRIMARY KEY (job_id, skill)
+);
