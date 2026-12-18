@@ -11,6 +11,7 @@ from nfj.transform import (
     experience_from_title,
     extract_experience_years,
     filter_it_categories,
+    fix_contradicted_levels,
     load_preparation_config,
     normalize_salary,
     parse_company_size,
@@ -155,6 +156,8 @@ def test_standardize_text_trims_and_applies_aliases():
         ("Senior Data Engineer", "Senior"),
         ("Jr. Python Developer", "Junior"),
         ("Head of Data", "Expert"),
+        ("Data Analyst Intern", "Junior"),
+        ("Stażysta w dziale IT", "Junior"),
         ("Junior/Mid Data Analyst", None),
         ("Data Engineer", None),
         (np.nan, None),
@@ -205,6 +208,56 @@ def test_standardize_experience_prefers_title_and_keeps_only_confirmed_years():
     assert result.loc[0, "experience_years_min"] == 3
     assert pd.isna(result.loc[1, "experience_years_min"])
     assert list(result.columns[-2:]) == ["experience", "experience_years_min"]
+
+
+@pytest.mark.parametrize(
+    ("title", "level", "years", "expected"),
+    [
+        # Leads, architects and managers are at least Senior.
+        ("One Identity Manager Architect", "Junior", None, "Senior"),
+        ("Engineering Manager II", "Mid", None, "Senior"),
+        ("Tech Lead", "Junior", None, "Senior"),
+        ("Team Leader", "Mid", None, "Senior"),
+        ("Solution Architect", "Expert", None, "Expert"),
+        # A level in the title is trusted as it is.
+        ("Junior Project Manager", "Junior", None, "Junior"),
+        ("Junior Data Analyst", "Junior", 5, "Junior"),
+        # A page-text Junior asking for many years gets no level.
+        ("Data Scientist", "Junior", 3, None),
+        ("Data Scientist", "Junior", 2, "Junior"),
+        ("Data Scientist", "Junior", None, "Junior"),
+        ("Data Scientist", "Mid", 5, "Mid"),
+        # Words that only contain a role name are not roles.
+        ("Leading Data Analyst", "Junior", None, "Junior"),
+        (None, "Junior", None, "Junior"),
+    ],
+)
+def test_fix_contradicted_levels(title, level, years, expected):
+    result = fix_contradicted_levels(
+        pd.Series([title], dtype="object"),
+        pd.Series([level], dtype="object"),
+        pd.Series([years], dtype="Int64"),
+    )
+
+    value = result.iloc[0]
+    assert (pd.isna(value) and expected is None) or value == expected
+
+
+def test_standardize_experience_fixes_a_junior_architect():
+    df = pd.DataFrame(
+        [
+            raw_offer(
+                1,
+                title="Data Platform Architect",
+                experience="Junior",
+                experience_years_min=None,
+                requirements="Python",
+            )
+        ]
+    )
+    df["experience_years_min"] = df["experience_years_min"].astype("Int64")
+
+    assert standardize_experience(df).loc[0, "experience"] == "Senior"
 
 
 def test_normalize_salary_converts_to_monthly_pln_and_sets_flags():
