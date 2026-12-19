@@ -39,10 +39,10 @@ def test_scrape_job_builds_complete_record(monkeypatch):
     monkeypatch.setattr(module, "extract_category", lambda driver, body_text: "Data")
     monkeypatch.setattr(module, "extract_requirements", lambda text: "3 years")
 
-    def fake_experience(text):
-        return ("Senior", None) if text == "MAIN" else (None, 3)
-
-    monkeypatch.setattr(module, "parse_experience", fake_experience)
+    monkeypatch.setattr(
+        module, "parse_seniority", lambda text: "Senior" if text == "MAIN" else None
+    )
+    monkeypatch.setattr(module, "parse_experience", lambda text: (None, 3))
     monkeypatch.setattr(module, "parse_workplace", lambda text: "Remote")
     monkeypatch.setattr(module, "extract_job_locations", lambda text, url: "Warszawa")
     monkeypatch.setattr(
@@ -69,6 +69,7 @@ def test_scrape_job_builds_complete_record(monkeypatch):
     assert driver.visited == ["https://site/job/data-engineer"]
     assert result["job_id"] == "data-engineer"
     assert result["company"] == "ACME"
+    assert result["experience"] == "Senior"
     assert result["experience_years_min"] == 3
     assert result["salary_period"] == "hour"
     assert len(result) == 25

@@ -12,15 +12,11 @@ from pathlib import Path
 
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-from run_preparation import execute_preparation
-
 from nfj.config import OUTPUT_PATH, URLS_PATH
 from nfj.pipeline import scrape_jobs
 from nfj.storage import atomic_csv
 from nfj.urls import collect_job_urls
+from run_preparation import execute_preparation
 
 ROOT = Path(__file__).resolve().parents[1]
 

@@ -8,7 +8,6 @@ from pathlib import Path
 
 from nbclient.exceptions import CellExecutionError
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from run_preparation import execute_preparation
 
 

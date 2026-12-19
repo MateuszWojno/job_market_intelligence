@@ -28,11 +28,15 @@ COMPANY_SIZE_SEGMENTS = ["Small", "Medium", "Large", "Enterprise"]
 
 # A level is taken from the title only when exactly one of them is present.
 TITLE_EXPERIENCE_PATTERNS = {
-    "Junior": r"\b(junior|jr)\b",
+    "Junior": r"\b(junior|jr|intern|internship|trainee|stażysta|stażystka|praktykant)\b",
     "Mid": r"\b(mid|regular)\b",
     "Senior": r"\b(senior|sr)\b",
     "Expert": r"\b(expert|principal|head)\b",
 }
+# Leads, architects and managers are at least Senior when the title names no level.
+SENIOR_ROLE_TITLE_PATTERN = r"\b(?:lead|leader|architect|manager)\b"
+# A Junior level read from the page text is dropped when the offer asks for this many years.
+DOUBTFUL_JUNIOR_MIN_YEARS = 3
 EXPERIENCE_YEARS_PATTERNS = [
     (
         r"(?:minimum|min\.?|co najmniej|od)?\s*(\d{1,2})\s*(?:(?:[-–]|do)\s*\d{1,2}\+?)?"
@@ -198,14 +202,45 @@ def extract_experience_years(text: object) -> int | None:
     return None
 
 
+def fix_contradicted_levels(titles: pd.Series, levels: pd.Series, years: pd.Series) -> pd.Series:
+    """Correct page-text levels that the job title or required years contradict.
+
+    Older offers got their level from the whole page text, so a word such as
+    "junior" in the description could mislabel an architect. Only offers whose
+    title names no level are touched: leads, architects and managers become
+    Senior instead of Junior or Mid, and a Junior asking for
+    ``DOUBTFUL_JUNIOR_MIN_YEARS`` or more years of experience gets no level.
+    """
+    no_title_level = titles.map(experience_from_title).isna()
+    senior_role = (
+        no_title_level
+        & titles.str.contains(SENIOR_ROLE_TITLE_PATTERN, case=False, regex=True, na=False)
+        & levels.isin(["Junior", "Mid"])
+    )
+    fixed = levels.mask(senior_role, "Senior")
+    many_years = years.astype("Int64").ge(DOUBTFUL_JUNIOR_MIN_YEARS).fillna(False).astype(bool)
+    doubtful_junior = no_title_level & fixed.eq("Junior") & many_years
+    fixed = fixed.mask(doubtful_junior)
+    logger.info("Lead/architect/manager levels raised to Senior: %d", int(senior_role.sum()))
+    logger.info(
+        "Junior levels dropped for %d+ years: %d",
+        DOUBTFUL_JUNIOR_MIN_YEARS,
+        int(doubtful_junior.sum()),
+    )
+    return fixed
+
+
 def standardize_experience(df: pd.DataFrame) -> pd.DataFrame:
     """Prefer the level named in the title; keep years only when two parsers agree."""
     df = df.copy()
     from_title = df["title"].map(experience_from_title)
-    df["experience_clean"] = from_title.where(from_title.notna(), df["experience"])
+    level = from_title.where(from_title.notna(), df["experience"])
     extracted = df["requirements"].apply(extract_experience_years).astype("Int64")
     years_agree = extracted.notna() & (df["experience_years_min"] == extracted)
-    df["experience_years_confident"] = df["experience_years_min"].where(years_agree).astype("Int64")
+    years = df["experience_years_min"].where(years_agree).astype("Int64")
+
+    df["experience_clean"] = fix_contradicted_levels(df["title"], level, years)
+    df["experience_years_confident"] = years
     # Renaming keeps the notebook's column order, which the PostgreSQL table follows.
     return df.drop(columns=["experience", "experience_years_min"]).rename(
         columns={

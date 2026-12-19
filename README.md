@@ -18,7 +18,7 @@ machine-learning-based salary prediction.
 
 Data collection started with a **3,360-offer snapshot in August 2026** and has
 continued weekly since then; the cleaned PostgreSQL table currently holds
-**over 7,000 IT offers**.
+**over 8,500 IT offers**.
 
 Unlike projects built from a ready-made dataset, this repository includes the
 complete path from changing web pages and inconsistent source values to
@@ -42,7 +42,7 @@ reproducible analytical results.
   workplace models, contracts and technologies.
 - Salary model evaluated with grouped cross-validation and on **later
   collections it has never seen**, compared with a median baseline.
-- **190 automated tests** that run without network access.
+- **230 automated tests** that run without network access.
 
 ## 🔄 Analytical workflow
 
@@ -99,6 +99,14 @@ directly on GitHub.
 The snapshot was collected between **24 and 26 August 2026**. Detailed
 definitions, denominators and caveats are available in
 [`eda_august_2026.ipynb`](notebooks/eda_august_2026.ipynb).
+
+> **Experience level correction (December 2026).** The scraper used to read the
+> level from the whole offer page, so a phrase such as "mentor junior engineers"
+> could label an architect as Junior. The level is now read only from the offer
+> header, and older offers whose title contradicts it are corrected during
+> preparation. On the cumulative data from 19 December 2026 the Junior median
+> is **PLN 10,500** (148 offers), so the August Junior figure above is likely
+> overstated.
 
 ## 📈 Power BI report
 
@@ -352,7 +360,7 @@ Get-ScheduledTaskInfo -TaskName 'JobMarketIntelligence-WeeklyCollection'
 
 ## ✅ Tests and code quality
 
-All 190 tests run without network access or a database:
+All 230 tests run without network access or a database:
 
 ```bash
 pytest -q

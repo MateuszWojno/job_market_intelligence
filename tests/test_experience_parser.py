@@ -1,6 +1,53 @@
 import pytest
 
+from nfj.experience_parser import parse_seniority
 from nfj.parsers import parse_experience
+
+# Shape of the page text: title, company, header fields, then the offer sections.
+OFFER_PAGE = """Data Platform Architect
+ACME
+Kategoria: Data
+{level}
+100% współpraca zdalna
+Warszawa
+Oferta ważna do: 08.01.2027
+Obowiązkowe
+SQL
+Opis wymagań
+You will mentor junior engineers.
+Junior
+"""
+
+
+@pytest.mark.parametrize(
+    ("level_line", "expected"),
+    [
+        ("Senior", "Senior"),
+        ("Junior", "Junior"),
+        ("Trainee", "Junior"),
+        ("Mid, Senior", "Senior"),
+        ("Junior / Mid", "Mid"),
+        ("Senior, Expert", "Expert"),
+    ],
+)
+def test_parse_seniority_reads_the_header_line(level_line, expected):
+    assert parse_seniority(OFFER_PAGE.format(level=level_line)) == expected
+
+
+def test_parse_seniority_ignores_levels_below_the_header():
+    # "junior" appears in the requirements, but the header shows no level.
+    assert parse_seniority(OFFER_PAGE.format(level="Hybrydowo")) is None
+
+
+def test_parse_seniority_ignores_levels_inside_longer_lines():
+    page = "Junior Data Engineer\nKategoria: Data\nObowiązkowe\nSQL"
+
+    assert parse_seniority(page) is None
+
+
+@pytest.mark.parametrize("text", [None, ""])
+def test_parse_seniority_without_text(text):
+    assert parse_seniority(text) is None
 
 
 @pytest.mark.parametrize(

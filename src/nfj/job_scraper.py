@@ -7,7 +7,7 @@ from selenium.webdriver.remote.webdriver import WebDriver
 from .company_parser import extract_company_info
 from .config import DEFAULT_DELAY
 from .driver import create_driver
-from .experience_parser import parse_experience
+from .experience_parser import parse_experience, parse_seniority
 from .job_details_parser import (
     extract_category,
     extract_contract_type,
@@ -83,7 +83,7 @@ def scrape_job(driver: WebDriver, url: str, delay: float = DEFAULT_DELAY) -> dic
 
     category = extract_category(driver, body_text=main_text)
     requirements = extract_requirements(main_text)
-    experience, _ = parse_experience(main_text)
+    experience = parse_seniority(main_text)
     _, experience_years_min = parse_experience(requirements or "")
     workplace = parse_workplace(details_text)
     job_locations = extract_job_locations(details_text, url=url)
