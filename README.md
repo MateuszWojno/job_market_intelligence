@@ -42,7 +42,7 @@ reproducible analytical results.
   workplace models, contracts and technologies.
 - Salary model evaluated with grouped cross-validation and on **later
   collections it has never seen**, compared with a median baseline.
-- **177 automated tests** that run without network access.
+- **190 automated tests** that run without network access.
 
 ## 🔄 Analytical workflow
 
@@ -352,7 +352,7 @@ Get-ScheduledTaskInfo -TaskName 'JobMarketIntelligence-WeeklyCollection'
 
 ## ✅ Tests and code quality
 
-All 177 tests run without network access or a database:
+All 190 tests run without network access or a database:
 
 ```bash
 pytest -q
