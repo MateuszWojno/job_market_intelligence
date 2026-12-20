@@ -5,7 +5,7 @@ imports from ``nfj.parsers`` remain supported.
 """
 
 from .company_parser import extract_company_info
-from .experience_parser import parse_experience
+from .experience_parser import parse_experience, parse_seniority
 from .job_details_parser import (
     extract_category,
     extract_contract_type,
@@ -50,5 +50,6 @@ __all__ = [
     "parse_experience",
     "parse_salary",
     "parse_salary_options",
+    "parse_seniority",
     "parse_workplace",
 ]

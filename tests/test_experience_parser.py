@@ -1,7 +1,6 @@
 import pytest
 
-from nfj.experience_parser import parse_seniority
-from nfj.parsers import parse_experience
+from nfj.parsers import parse_experience, parse_seniority
 
 # Shape of the page text: title, company, header fields, then the offer sections.
 OFFER_PAGE = """Data Platform Architect
