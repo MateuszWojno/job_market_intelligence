@@ -226,6 +226,8 @@ job_market_intelligence/
 ├── src/nfj/
 │   ├── models.py            # Pydantic schema of a scraped offer
 │   ├── transform.py         # cleaning steps used by data_preparation
+│   ├── db.py                # PostgreSQL connection settings from .env
+│   ├── load.py              # saves offers and rebuilds skill/contract tables
 │   ├── pipeline.py          # scraping loop and browser session
 │   ├── job_scraper.py
 │   ├── refresh.py
@@ -247,7 +249,7 @@ job_market_intelligence/
 ├── tests/
 ├── data/                    # generated locally, excluded from Git
 ├── compose.yaml             # PostgreSQL in Docker
-├── pyproject.toml           # ruff and pytest settings
+├── pyproject.toml           # package, ruff and pytest settings
 ├── requirements.txt
 ├── .env.example             # template for the local .env file
 └── LICENSE
@@ -405,7 +407,8 @@ ruff check src tests tools
 - B2B and employment-contract amounts are not economically equivalent because
   taxation, benefits and paid leave differ.
 - Employer-provided categories and experience labels can be incomplete or
-  inconsistent with job titles.
+  inconsistent with job titles. Levels contradicted by the title are corrected
+  during preparation, but offers without a clear level remain unlabeled.
 - The salary model identifies associations, not causal relationships, and is
   not an estimate of an individual candidate's market value.
 
@@ -414,8 +417,7 @@ ruff check src tests tools
 - Question answering over job offers with retrieval-augmented generation
   (pgvector in the existing PostgreSQL database).
 - Salary-transparency classification using all collected offers.
-- Automated test execution with GitHub Actions.
-- Loading data into PostgreSQL directly from `src/` instead of the notebook.
+- One cumulative EDA notebook instead of separate August and cumulative ones.
 
 ## 📄 License
 
