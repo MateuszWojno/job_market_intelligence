@@ -18,7 +18,7 @@ machine-learning-based salary prediction.
 
 Data collection started with a **3,360-offer snapshot in August 2026** and has
 continued weekly since then; the cleaned PostgreSQL table currently holds
-**over 8,500 IT offers**.
+**almost 8,900 IT offers**.
 
 Unlike projects built from a ready-made dataset, this repository includes the
 complete path from changing web pages and inconsistent source values to
@@ -67,7 +67,7 @@ The notebooks should be read in this order:
    are available as plain functions in
    [`src/nfj/transform.py`](src/nfj/transform.py).
 3. [`eda_august_2026.ipynb`](notebooks/eda_august_2026.ipynb) — analysis of the
-   original August 2026 snapshot; the key findings below come from it.
+   original August 2026 snapshot.
 4. [`eda.ipynb`](notebooks/eda.ipynb) — the same questions on the cumulative
    PostgreSQL table, updated as new collections arrive.
 5. [`Modeling.ipynb`](notebooks/Modeling.ipynb) — builds and evaluates monthly
@@ -76,37 +76,35 @@ The notebooks should be read in this order:
 Charts are saved as static images in the notebooks, so they are visible
 directly on GitHub.
 
-## 📊 Key findings (August 2026 snapshot)
+## 📊 Key findings (24 August – 27 December 2026)
 
-- Senior and Mid positions jointly represent **90.6%** of offers, while Junior
-  positions account for only **4.2%**.
-- Hybrid work is the most common workplace model at **56.0%**, followed by
-  Remote at **35.1%**.
-- B2B is the only reported contract option in **67.1%** of offers; contract
-  information is missing for **22.9%**.
-- Recruitment activity is concentrated: the 10 most active companies account
-  for **37.2%** of offers.
-- The median standardized monthly salary midpoint is approximately
-  **PLN 24,360**.
-- Median salary rises from **PLN 13,225** for Junior roles to **PLN 30,240**
-  for Expert roles.
-- Warsaw and Kraków dominate city-based recruitment. Kraków has the highest
-  median salary among sufficiently represented cities at **PLN 26,250**.
-- Python, SQL and Java are the most frequently identified technologies.
-- Architecture and ERP are among the highest-paying sufficiently represented
-  categories, including after controlling the comparison for Senior roles.
+Based on 8,891 offers from 605 companies. Salaries are median monthly
+midpoints in PLN, calculated from the 5,977 offers (67.2%) that pass the
+salary quality filter.
 
-The snapshot was collected between **24 and 26 August 2026**. Detailed
-definitions, denominators and caveats are available in
-[`eda_august_2026.ipynb`](notebooks/eda_august_2026.ipynb).
+- **Few openings for beginners.** Junior roles are only **3.6%** of offers,
+  while Senior and Mid roles together make up **89.4%**.
+- **The biggest pay gap is between Junior and Mid.** The median rises from
+  **PLN 10,500** (Junior, 152 offers) to **20,500** (Mid), **25,200**
+  (Senior) and **30,135** (Expert).
+- **SQL and Python lead in demand.** Each appears in about **22%** of all
+  offers. In Data and Business Intelligence roles, SQL appears in **59%** and
+  Python in **48%**.
+- **Cloud and data-platform skills are linked to higher pay.** Among Senior
+  offers, the median is **PLN 27,720** with Snowflake (75 offers) and
+  **27,300** with Terraform (239), compared with 25,200 overall.
+- **B2B and hybrid work dominate.** B2B is the only contract option in
+  **68.9%** of offers (19.4% give no contract type), and **58.3%** are hybrid.
+
+These are associations, not causal effects. The original August 2026 analysis
+is available in [`eda_august_2026.ipynb`](notebooks/eda_august_2026.ipynb).
 
 > **Experience level correction (December 2026).** The scraper used to read the
 > level from the whole offer page, so a phrase such as "mentor junior engineers"
 > could label an architect as Junior. The level is now read only from the offer
 > header, and older offers whose title contradicts it are corrected during
-> preparation. On the cumulative data from 19 December 2026 the Junior median
-> is **PLN 10,500** (148 offers), so the August Junior figure above is likely
-> overstated.
+> preparation. The August notebook predates this fix, so its Junior median
+> (PLN 13,225) is likely overstated.
 
 ## 📈 Power BI report
 
