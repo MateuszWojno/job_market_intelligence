@@ -46,7 +46,12 @@ def parse_seniority(main_text: str | None) -> ExperienceLevel | None:
 
 
 def parse_experience(text: str | None) -> tuple[ExperienceLevel | None, int | None]:
-    """Return the first seniority label and the minimum years of experience found."""
+    """Return the first seniority word and the minimum years of experience found.
+
+    The scraper uses only the years, read from the requirements section. Use
+    ``parse_seniority`` for the level, because this function searches the whole
+    text and takes "junior" from a sentence such as "mentor junior engineers".
+    """
     if not text:
         return None, None
 
