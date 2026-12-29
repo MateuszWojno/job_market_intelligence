@@ -78,7 +78,7 @@ directly on GitHub.
 
 ## 📊 Key findings (24 August – 27 December 2026)
 
-Based on 8,891 offers from 605 companies. Salaries are median monthly
+Based on 8,891 offers from 602 companies. Salaries are median monthly
 midpoints in PLN, calculated from the 5,977 offers (67.2%) that pass the
 salary quality filter.
 
@@ -131,7 +131,7 @@ salary.
 ![Skills and technologies](assets/powerbi/screenshots/skills.png)
 
 The report file is [`powerbi/Job Market Intelligence.pbix`](powerbi/Job%20Market%20Intelligence.pbix).
-Screenshots show data collected between 24 August and 7 December 2026.
+Screenshots show data collected between 24 August and 27 December 2026.
 
 ## 🤖 Machine learning
 
